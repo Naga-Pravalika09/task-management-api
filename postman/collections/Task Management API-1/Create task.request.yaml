@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://localhost:8081/api/tasks
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"title\":\"Learning spring boot\",\r
+
+    \    \"description\":\"complete backend training\",\r
+
+    \    \"status\":\"pending\",\r
+
+    \    \"userId\":3\r
+
+    \r
+
+    }"
+order: 7000

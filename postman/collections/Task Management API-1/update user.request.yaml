@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: http://localhost:8081/api/users/2
+method: PUT
+body:
+  type: json
+  content: "{\r
+
+    \    \"name\":\"updated name\",\r
+
+    \    \"email\":\"email_updatedID2@gmail.com\"\r
+
+    }"
+order: 5000
