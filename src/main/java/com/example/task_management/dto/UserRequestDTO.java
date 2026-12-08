@@ -4,8 +4,11 @@ import com.example.task_management.model.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
+import jakarta.validation.constraints.Size;
+
 public class UserRequestDTO {
     @NotBlank(message="Name is required")
+    @Size(min = 3, message = "Name must contain at least 3 characters")
     private String name;
     @NotBlank(message="Email is required")
     @Email(message="enter a valid mail")

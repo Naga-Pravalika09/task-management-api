@@ -19,11 +19,9 @@ public class TaskRepository {
 
     // Save task
     public Task save(Task task) {
-
         if (task.getId() == null) {
             task.setId(nextId.getAndIncrement());
         }
-
         tasks.put(task.getId(), task);
         return task;
     }

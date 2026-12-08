@@ -66,28 +66,32 @@ public class UserService{
         return convertToResponseDTO(updatedUser);
     }
 
+
+
     //delete user
-    public void deleteUser(Integer id){
-        //check whether the user exists
-        User user=userRepository.findById(id);
-        if(user==null){
+    public void deleteUser(Integer id) {
+
+        // 1. Check whether the user exists
+        User user = userRepository.findById(id);
+
+        if (user == null) {
             throw new ResourceNotFoundException(
-                    "User not found with Id:"+id
+                    "User not found with ID: " + id
             );
         }
 
-        //checks whether the user has tasks
-        boolean hasTasks=taskRepository.existsByUserId(id);
-        if(hasTasks){
+        // 2. Check whether the user has tasks
+        boolean hasTasks = taskRepository.existsByUserId(id);
+
+        if (hasTasks) {
             throw new ResourceConflictException(
-                    "cannot delete because the user has existing tasks"
+                    "Cannot delete because the user has existing tasks"
             );
         }
 
-        //delete user
+        // 3. Delete the user
         userRepository.deleteById(id);
     }
-
     //convert model to response dto
     private UserResponseDTO convertToResponseDTO(User user) {
 

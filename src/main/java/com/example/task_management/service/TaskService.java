@@ -9,7 +9,6 @@ import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.Collection;
 import java.util.List;
 
 @Service
@@ -29,7 +28,6 @@ public class TaskService {
     public TaskResponseDTO addTask(TaskRequestDTO request) {
 
         User user = userRepository.findById(request.getUserId());
-
         if (user == null) {
             throw new ResourceNotFoundException(
                     "User not found with ID: " + request.getUserId()
