@@ -3,24 +3,27 @@ package com.example.task_management.repository;
 import com.example.task_management.model.Task;
 import org.springframework.stereotype.Repository;
 
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Repository
 public class TaskRepository {
 
     private final Map<Integer, Task> tasks = new HashMap<>();
 
-    private Integer nextId = 1;
+    private final AtomicInteger nextId = new AtomicInteger(1);
 
     // Save task
     public Task save(Task task) {
+
         if (task.getId() == null) {
-            task.setId(nextId++);
+            task.setId(nextId.getAndIncrement());
         }
+
         tasks.put(task.getId(), task);
         return task;
     }
@@ -31,8 +34,8 @@ public class TaskRepository {
     }
 
     // Get all tasks
-    public Collection<Task> findAll() {
-        return tasks.values();
+    public List<Task> findAll() {
+        return new ArrayList<>(tasks.values());
     }
 
     // Delete task
@@ -43,14 +46,16 @@ public class TaskRepository {
     // Find tasks by status
     public List<Task> findByStatus(String status) {
         return tasks.values().stream()
-                .filter(task -> task.getStatus().equalsIgnoreCase(status))
+                .filter(task ->
+                        task.getStatus().equalsIgnoreCase(status))
                 .collect(Collectors.toList());
     }
 
     // Find tasks by user ID
     public List<Task> findByUserId(Integer userId) {
         return tasks.values().stream()
-                .filter(task -> task.getUser().getId().equals(userId))
+                .filter(task ->
+                        task.getUser().getId().equals(userId))
                 .collect(Collectors.toList());
     }
 
@@ -60,7 +65,6 @@ public class TaskRepository {
         return tasks.values().stream()
                 .anyMatch(task ->
                         task.getUser() != null &&
-                                task.getUser().getId().equals(userId)
-                );
+                                task.getUser().getId().equals(userId));
     }
 }

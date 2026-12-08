@@ -26,21 +26,18 @@ public class TaskController {
     @ResponseStatus(HttpStatus.CREATED)
     public TaskResponseDTO addTask(
             @Valid @RequestBody TaskRequestDTO request) {
-
         return taskService.addTask(request);
     }
 
     // GET ALL TASKS
     @GetMapping
-    public Collection<TaskResponseDTO> getAllTasks() {
-
+    public List<TaskResponseDTO> getAllTasks() {
         return taskService.getAllTasks();
     }
 
     // GET TASK BY ID
     @GetMapping("/{id}")
     public TaskResponseDTO getTaskById(@PathVariable Integer id) {
-
         return taskService.getTaskById(id);
     }
 

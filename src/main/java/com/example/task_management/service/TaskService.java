@@ -50,7 +50,7 @@ public class TaskService {
     }
 
     // GET ALL TASKS
-    public Collection<TaskResponseDTO> getAllTasks() {
+    public List<TaskResponseDTO> getAllTasks() {
 
         return taskRepository.findAll()
                 .stream()
