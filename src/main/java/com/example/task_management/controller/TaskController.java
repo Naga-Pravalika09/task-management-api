@@ -8,7 +8,6 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Collection;
 import java.util.List;
 
 @RestController
@@ -16,7 +15,6 @@ import java.util.List;
 public class TaskController {
 
     private final TaskService taskService;
-
     public TaskController(TaskService taskService) {
         this.taskService = taskService;
     }
@@ -54,7 +52,6 @@ public class TaskController {
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTask(@PathVariable Integer id) {
-
         taskService.deleteTask(id);
     }
 
@@ -62,7 +59,6 @@ public class TaskController {
     @GetMapping("/status/{status}")
     public List<TaskResponseDTO> getTasksByStatus(
             @PathVariable String status) {
-
         return taskService.getTasksByStatus(status);
     }
 
@@ -70,7 +66,6 @@ public class TaskController {
     @GetMapping("/user/{userId}")
     public List<TaskResponseDTO> getTasksByUserId(
             @PathVariable Integer userId) {
-
         return taskService.getTasksByUserId(userId);
     }
 }
