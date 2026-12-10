@@ -10,10 +10,12 @@ import com.example.task_management.model.User;
 import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
-import java.time.LocalDateTime;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
 
 @Service
+@Transactional
 public class TaskService {
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
@@ -23,10 +25,8 @@ public class TaskService {
         this.userRepository = userRepository;
     }
 
-
     public TaskResponseDTO addTask(TaskRequestDTO request) {
         User user = getUserOrThrow(request.getUserId());
-
         Task task = new Task(
                 request.getTitle().trim(),
                 request.getDescription().trim(),
@@ -34,21 +34,16 @@ public class TaskService {
                 user,
                 request.getDueDate()
         );
-
-        LocalDateTime now = LocalDateTime.now();
-
-        task.setCreatedAt(now);
-        task.setUpdatedAt(now);
-
         return convertToResponseDTO(taskRepository.save(task));
     }
 
-
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getAllTasks() {
         return taskRepository.findAll().stream()
                 .map(this::convertToResponseDTO).toList();
     }
 
+    @Transactional(readOnly = true)
     public TaskResponseDTO getTaskById(Integer id) {
         return convertToResponseDTO(getTaskOrThrow(id));
     }
@@ -65,7 +60,6 @@ public class TaskService {
         task.setStatus(request.getStatus());
         task.setUser(user);
         task.setDueDate(request.getDueDate());
-        task.setUpdatedAt(LocalDateTime.now());
         return convertToResponseDTO(taskRepository.save(task));
     }
 
@@ -73,7 +67,6 @@ public class TaskService {
         Task task = getTaskOrThrow(id);
         validateStatusTransition(task.getStatus(), newStatus);
         task.setStatus(newStatus);
-        task.setUpdatedAt(LocalDateTime.now());
         return convertToResponseDTO(taskRepository.save(task));
     }
 
@@ -93,16 +86,16 @@ public class TaskService {
     }
 
     public void deleteTask(Integer id) {
-        if (!taskRepository.deleteById(id)) {
-            throw new ResourceNotFoundException("Task not found with ID: " + id);
-        }
+        taskRepository.delete(getTaskOrThrow(id));
     }
 
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByStatus(TaskStatus status) {
         return taskRepository.findByStatus(status).stream()
                 .map(this::convertToResponseDTO).toList();
     }
 
+    @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByUserId(Integer userId) {
         getUserOrThrow(userId);
         return taskRepository.findByUserId(userId).stream()
@@ -110,15 +103,13 @@ public class TaskService {
     }
 
     private User getUserOrThrow(Integer id) {
-        User user = userRepository.findById(id);
-        if (user == null) throw new ResourceNotFoundException("User not found with ID: " + id);
-        return user;
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
     }
 
     private Task getTaskOrThrow(Integer id) {
-        Task task = taskRepository.findById(id);
-        if (task == null) throw new ResourceNotFoundException("Task not found with ID: " + id);
-        return task;
+        return taskRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with ID: " + id));
     }
 
     private TaskResponseDTO convertToResponseDTO(Task task) {

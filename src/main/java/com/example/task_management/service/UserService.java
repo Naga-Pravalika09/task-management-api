@@ -9,11 +9,13 @@ import com.example.task_management.model.User;
 import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
-import java.time.LocalDateTime;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Collection;
 import java.util.Locale;
 
 @Service
+@Transactional
 public class UserService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
@@ -23,34 +25,22 @@ public class UserService {
         this.taskRepository = taskRepository;
     }
 
-
     public UserResponseDTO addUser(UserRequestDTO request) {
-
         String email = normalizeEmail(request.getEmail());
-
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new DuplicateResourceException("Email already exists");
         }
-
-        User user = new User(
-                request.getName().trim(),
-                email
-        );
-
-        LocalDateTime now = LocalDateTime.now();
-
-        user.setCreatedAt(now);
-        user.setUpdatedAt(now);
-
+        User user = new User(request.getName().trim(), email);
         return convertToResponseDTO(userRepository.save(user));
     }
 
-
+    @Transactional(readOnly = true)
     public Collection<UserResponseDTO> getAllUsers() {
         return userRepository.findAll().stream()
                 .map(this::convertToResponseDTO).toList();
     }
 
+    @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Integer id) {
         return convertToResponseDTO(getUserOrThrow(id));
     }
@@ -58,13 +48,13 @@ public class UserService {
     public UserResponseDTO updateUser(Integer id, UserRequestDTO request) {
         User user = getUserOrThrow(id);
         String email = normalizeEmail(request.getEmail());
-        User existing = userRepository.findByEmail(email);
-        if (existing != null && !existing.getId().equals(id)) {
-            throw new DuplicateResourceException("Email already exists");
-        }
+        userRepository.findByEmailIgnoreCase(email)
+                .filter(existing -> !existing.getId().equals(id))
+                .ifPresent(existing -> {
+                    throw new DuplicateResourceException("Email already exists");
+                });
         user.setName(request.getName().trim());
         user.setEmail(email);
-        user.setUpdatedAt(LocalDateTime.now());
         return convertToResponseDTO(userRepository.save(user));
     }
 
@@ -78,9 +68,8 @@ public class UserService {
     }
 
     private User getUserOrThrow(Integer id) {
-        User user = userRepository.findById(id);
-        if (user == null) throw new ResourceNotFoundException("User not found with ID: " + id);
-        return user;
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
     }
 
     private String normalizeEmail(String email) {
