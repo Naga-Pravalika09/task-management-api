@@ -1,15 +1,23 @@
 package com.example.task_management.dto;
 
+import java.time.LocalDateTime;
+
 public class UserResponseDTO {
     private Integer id;
-    private String name,email;
+    private String name;
+    private String email;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public UserResponseDTO() {
     }
-    public UserResponseDTO(Integer id, String name, String email) {
+    public UserResponseDTO(Integer id, String name, String email,
+                           LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.name = name;
         this.email = email;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
     }
 
     //getters and setters
@@ -33,4 +41,12 @@ public class UserResponseDTO {
     public void setEmail(String email) {
         this.email = email;
     }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+
+
 }

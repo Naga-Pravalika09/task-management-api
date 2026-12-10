@@ -1,100 +1,94 @@
 package com.example.task_management.service;
 
-
 import com.example.task_management.dto.UserRequestDTO;
 import com.example.task_management.dto.UserResponseDTO;
-import com.example.task_management.exception.*;
-import com.example.task_management.repository.TaskRepository;
+import com.example.task_management.exception.DuplicateResourceException;
+import com.example.task_management.exception.ResourceConflictException;
+import com.example.task_management.exception.ResourceNotFoundException;
 import com.example.task_management.model.User;
+import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
-
+import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Locale;
 
 @Service
-public class UserService{
+public class UserService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
-    public UserService(UserRepository userRepository,
-                       TaskRepository taskRepository){
-        this.userRepository=userRepository;
+
+    public UserService(UserRepository userRepository, TaskRepository taskRepository) {
+        this.userRepository = userRepository;
         this.taskRepository = taskRepository;
     }
 
-    //create user
-    public UserResponseDTO addUser(UserRequestDTO request){
-        User existingUser=userRepository.findByEmail(request.getEmail());
-        if(existingUser!=null){
+
+    public UserResponseDTO addUser(UserRequestDTO request) {
+
+        String email = normalizeEmail(request.getEmail());
+
+        if (userRepository.existsByEmail(email)) {
             throw new DuplicateResourceException("Email already exists");
         }
-        User user=new User(null,
-                request.getName(),
-                request.getEmail()
-                );
-        User savedUser=userRepository.save(user);
-        return convertToResponseDTO(savedUser);
+
+        User user = new User(
+                request.getName().trim(),
+                email
+        );
+
+        LocalDateTime now = LocalDateTime.now();
+
+        user.setCreatedAt(now);
+        user.setUpdatedAt(now);
+
+        return convertToResponseDTO(userRepository.save(user));
     }
 
-    //get all users
-    public Collection<UserResponseDTO> getAllUsers(){
-        return userRepository.findAll().stream().
-                map(this::convertToResponseDTO).toList();
+
+    public Collection<UserResponseDTO> getAllUsers() {
+        return userRepository.findAll().stream()
+                .map(this::convertToResponseDTO).toList();
     }
 
-    //get user by id
-    public UserResponseDTO getUserById(Integer id){
-        User user=userRepository.findById(id);
-        if(user==null){
-            throw new ResourceNotFoundException("User not found with ID:"+id);
-        }
-        return convertToResponseDTO(user);
+    public UserResponseDTO getUserById(Integer id) {
+        return convertToResponseDTO(getUserOrThrow(id));
     }
 
-    //update user
-    public UserResponseDTO updateUser(Integer id,UserRequestDTO request){
-        User user=userRepository.findById(id);
-        if(user==null){
-            throw new ResourceNotFoundException("User not found with ID:"+id);
+    public UserResponseDTO updateUser(Integer id, UserRequestDTO request) {
+        User user = getUserOrThrow(id);
+        String email = normalizeEmail(request.getEmail());
+        User existing = userRepository.findByEmail(email);
+        if (existing != null && !existing.getId().equals(id)) {
+            throw new DuplicateResourceException("Email already exists");
         }
-        User existingUser=userRepository.findByEmail(request.getEmail());
-        if(existingUser!=null && !existingUser.getId().equals(id)){
-            throw new DuplicateResourceException("email already exists");
-        }
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
-        User updatedUser=userRepository.save(user);
-        return convertToResponseDTO(updatedUser);
+        user.setName(request.getName().trim());
+        user.setEmail(email);
+        user.setUpdatedAt(LocalDateTime.now());
+        return convertToResponseDTO(userRepository.save(user));
     }
 
-    //delete user
-    public void deleteUser(Integer id){
-        //check whether the user exists
-        User user=userRepository.findById(id);
-        if(user==null){
-            throw new ResourceNotFoundException(
-                    "User not found with Id:"+id
-            );
-        }
-
-        //checks whether the user has tasks
-        boolean hasTasks=taskRepository.existsByUserId(id);
-        if(hasTasks){
+    public void deleteUser(Integer id) {
+        getUserOrThrow(id);
+        if (taskRepository.existsByUserId(id)) {
             throw new ResourceConflictException(
-                    "cannot delete because the user has existing tasks"
-            );
+                    "Cannot delete user because the user has existing tasks");
         }
-
-        //delete user
         userRepository.deleteById(id);
     }
 
-    //convert model to response dto
-    private UserResponseDTO convertToResponseDTO(User user) {
+    private User getUserOrThrow(Integer id) {
+        User user = userRepository.findById(id);
+        if (user == null) throw new ResourceNotFoundException("User not found with ID: " + id);
+        return user;
+    }
 
-        return new UserResponseDTO(
-                user.getId(),
-                user.getName(),
-                user.getEmail()
-        );
+    private String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private UserResponseDTO convertToResponseDTO(User user) {
+        return new UserResponseDTO(user.getId(), user.getName(), user.getEmail(),
+                user.getCreatedAt(), user.getUpdatedAt());
     }
 }

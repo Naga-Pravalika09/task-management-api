@@ -1,32 +1,38 @@
 package com.example.task_management.dto;
 
+import com.example.task_management.model.TaskStatus;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
+
+import java.time.LocalDate;
 
 public class TaskRequestDTO {
     @NotBlank(message="Title is required")
     private String title;
+
     @NotBlank(message="Description is required")
     private String description;
-    @NotBlank(message="status is required")
-    @Pattern(
-            regexp = "pending|in_progress|completed",
-            message="status must be pending,in_progress or completed"
-    )
-    private String status;
+
+    @NotNull(message="status is required")
+    private TaskStatus status;
+
     @NotNull(message = "User id is required")
     private Integer userId;
+
+    @FutureOrPresent(message = "Due date cannot be in the past")
+    private LocalDate dueDate;
 
     public TaskRequestDTO(){
 
     }
     public TaskRequestDTO(String title, String description,
-                          String status, Integer userId){
+                          TaskStatus status, Integer userId,LocalDate dueDate){
         this.title = title;
         this.description = description;
         this.status = status;
         this.userId = userId;
+        this.dueDate=dueDate;
     }
 
     //getters and setters
@@ -44,10 +50,10 @@ public class TaskRequestDTO {
         this.description = description;
     }
 
-    public String getStatus() {
+    public TaskStatus getStatus() {
         return status;
     }
-    public void setStatus(String status) {
+    public void setStatus(TaskStatus status) {
         this.status = status;
     }
 
@@ -56,5 +62,12 @@ public class TaskRequestDTO {
     }
     public void setUserId(Integer userId) {
         this.userId = userId;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
     }
 }
