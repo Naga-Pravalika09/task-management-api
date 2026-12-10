@@ -1,6 +1,5 @@
 package com.example.task_management.dto;
 
-import com.example.task_management.model.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 
@@ -10,6 +9,7 @@ public class UserRequestDTO {
     @NotBlank(message="Name is required")
     @Size(min = 3, message = "Name must contain at least 3 characters")
     private String name;
+
     @NotBlank(message="Email is required")
     @Email(message="enter a valid mail")
     private String email;
@@ -27,6 +27,7 @@ public class UserRequestDTO {
     public String getName(){
         return name;
     }
+
     public void setName(String name){
         this.name=name;
     }
@@ -34,6 +35,7 @@ public class UserRequestDTO {
     public String getEmail(){
         return email;
     }
+
     public void setEmail(String email){
         this.email=email;
     }

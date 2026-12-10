@@ -1,20 +1,20 @@
+
 package com.example.task_management.repository;
 
 import com.example.task_management.model.Task;
+import com.example.task_management.model.TaskStatus;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Map;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Repository
 public class TaskRepository {
 
     private final Map<Integer, Task> tasks = new HashMap<>();
-
     private final AtomicInteger nextId = new AtomicInteger(1);
 
     // Save task
@@ -22,6 +22,7 @@ public class TaskRepository {
         if (task.getId() == null) {
             task.setId(nextId.getAndIncrement());
         }
+
         tasks.put(task.getId(), task);
         return task;
     }
@@ -42,27 +43,26 @@ public class TaskRepository {
     }
 
     // Find tasks by status
-    public List<Task> findByStatus(String status) {
+    public List<Task> findByStatus(TaskStatus status) {
         return tasks.values().stream()
-                .filter(task ->
-                        task.getStatus().equalsIgnoreCase(status))
-                .collect(Collectors.toList());
+                .filter(task -> task.getStatus() == status)
+                .toList();
     }
 
     // Find tasks by user ID
     public List<Task> findByUserId(Integer userId) {
         return tasks.values().stream()
-                .filter(task ->
-                        task.getUser().getId().equals(userId))
-                .collect(Collectors.toList());
+                .filter(task -> task.getUser() != null
+                        && userId != null
+                        && userId.equals(task.getUser().getId()))
+                .toList();
     }
 
-    // Check whether a user has any tasks
+    // Check whether user has tasks
     public boolean existsByUserId(Integer userId) {
-
         return tasks.values().stream()
-                .anyMatch(task ->
-                        task.getUser() != null &&
-                                task.getUser().getId().equals(userId));
+                .anyMatch(task -> task.getUser() != null
+                        && userId != null
+                        && userId.equals(task.getUser().getId()));
     }
 }

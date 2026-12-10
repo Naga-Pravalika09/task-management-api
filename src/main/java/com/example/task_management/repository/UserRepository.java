@@ -1,3 +1,4 @@
+
 package com.example.task_management.repository;
 
 import com.example.task_management.model.User;
@@ -12,12 +13,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class UserRepository {
 
     private final Map<Integer, User> users = new HashMap<>();
-
     private final AtomicInteger nextId = new AtomicInteger(1);
 
     // Save user
     public User save(User user) {
-
         if (user.getId() == null) {
             user.setId(nextId.getAndIncrement());
         }
@@ -41,13 +40,26 @@ public class UserRepository {
         return users.remove(id) != null;
     }
 
-    // Find user by email
-    public User findByEmail(String email) {
+    // Find user by email (case-insensitive)
+    public User findByEmailIgnoreCase(String email) {
+        if (email == null) {
+            return null;
+        }
 
         return users.values().stream()
-                .filter(user ->
+                .filter(user -> user.getEmail() != null &&
                         user.getEmail().equalsIgnoreCase(email))
                 .findFirst()
                 .orElse(null);
+    }
+
+    // Check whether email already exists
+    public boolean existsByEmail(String email) {
+        return findByEmailIgnoreCase(email) != null;
+    }
+
+    // Backward-compatible method
+    public User findByEmail(String email) {
+        return findByEmailIgnoreCase(email);
     }
 }

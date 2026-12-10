@@ -2,6 +2,7 @@ package com.example.task_management.controller;
 
 import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
+import com.example.task_management.model.TaskStatus;
 import com.example.task_management.service.TaskService;
 
 import jakarta.validation.Valid;
@@ -58,7 +59,7 @@ public class TaskController {
     // SEARCH TASKS BY STATUS
     @GetMapping("/status/{status}")
     public List<TaskResponseDTO> getTasksByStatus(
-            @PathVariable String status) {
+            @PathVariable TaskStatus status) {
         return taskService.getTasksByStatus(status);
     }
 
