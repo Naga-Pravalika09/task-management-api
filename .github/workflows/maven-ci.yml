@@ -41,6 +41,10 @@ jobs:
           if-no-files-found: ignore
 
       - name: SonarQube analysis
-        run: .\mvnw.cmd -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar
+        run: >
+          .\mvnw.cmd -B
+          org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar
+          -Dsonar.organization=naga-pravalika09
+          -Dsonar.projectKey=Naga-Pravalika09_task-management-api
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
