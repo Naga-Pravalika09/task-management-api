@@ -1,22 +1,8 @@
 # Task Management API
 
-## 1. Project Overview
+A RESTful Task Management application built using **Java, Spring Boot, Spring Data JPA, and MySQL**. The application allows users to manage tasks, assign tasks to users, track task statuses, and retrieve tasks using different filters.
 
-The Task Management API is a backend application developed using Java and Spring Boot. It allows users to manage their tasks through RESTful APIs.
-
-Each task is associated with a user. The application supports creating, retrieving, updating, deleting, and searching users and tasks.
-
-## 2. Technologies Used
-
-- **Java 25** – Programming language.
-- **Spring Boot 4.2.0** – Backend application framework.
-- **Spring WebMVC** – Creating REST APIs and handling HTTP requests.
-- **Spring Validation** – Validating incoming request data.
-- **Maven** – Dependency management and project build tool.
-- **Postman** – Testing REST API endpoints.
-- **HashMap** – Temporary in-memory data storage.
-
-## 3. Features
+## Features
 
 ### User Management
 - Create a user.
@@ -25,209 +11,441 @@ Each task is associated with a user. The application supports creating, retrievi
 - Update user details.
 - Delete a user.
 - Prevent duplicate email addresses.
+- Prevent deletion of users who have associated tasks.
 
 ### Task Management
-- Create a task for an existing user.
+- Create tasks and assign them to users.
 - Retrieve all tasks.
 - Retrieve a task by ID.
 - Update task details.
-- Delete a task.
+- Delete tasks.
 - Search tasks by status.
 - Search tasks by user ID.
+- Validate task details and due dates.
+- Validate task status transitions.
 
-### Validation and Exception Handling
-- Validate user names and email addresses.
-- Validate task title, description, status, and user ID.
-- Handle resources that do not exist.
-- Handle duplicate email addresses.
-- Handle invalid request data.
-- Prevent deletion of users who still have associated tasks (after implementing the deletion protection change).
+### Additional Features
+- DTO-based request and response handling.
+- Centralized exception handling.
+- Input validation using Jakarta Bean Validation.
+- Automatic creation and modification timestamps.
+- Lazy loading for task-user relationships.
+- Transaction management.
+- Unit and controller testing.
+- Code coverage and static code analysis.
 
-## 4. Project Architecture
+## Technology Stack
 
-The project follows a layered architecture.
+| Category | Technologies |
+|---|---|
+| Language | Java 25 |
+| Framework | Spring Boot 4.2.0 |
+| Backend | Spring MVC, REST APIs |
+| ORM | Hibernate, Spring Data JPA |
+| Database | MySQL / TiDB Cloud |
+| Build Tool | Maven |
+| Validation | Jakarta Bean Validation |
+| Testing | JUnit 5, Mockito, Spring MVC Test |
+| Code Coverage | JaCoCo |
+| Code Quality | SonarCloud |
+| Containerization | Docker |
+| CI/CD | GitHub Actions |
+| Version Control | Git, GitHub |
+| Boilerplate Reduction | Lombok |
+
+## Project Architecture
+
+The application follows a layered architecture to separate responsibilities.
 
 ```text
-Client(Postman)
-       |
-       v
-   Controller
-       |
-       v
-    Service
-       |
-       v
-   Repository
-       |
-       v
- HashMap (In-memory storage)
-```
-
-### Package Structure
-
-```text
-com.example.task_management
-|
-|-- controller
-|   |-- UserController.java
-|   |-- TaskController.java
-|
-|-- service
-|   |-- UserService.java
-|   |-- TaskService.java
-|
-|-- repository
-|   |-- UserRepository.java
-|   |-- TaskRepository.java
-|
-|-- model
-|   |-- User.java
-|   |-- Task.java
-|
-|-- dto
-|   |-- UserRequestDTO.java
-|   |-- UserResponseDTO.java
-|   |-- TaskRequestDTO.java
-|   |-- TaskResponseDTO.java
-|
-|-- exception
-|   |-- ResourceNotFoundException.java
-|   |-- DuplicateResourceException.java
-|   |-- ResourceConflictException.java
-|   |-- GlobalExceptionHandler.java
-|
-|-- TaskManagementApplication.java
+src/main/java/com/example/task_management/
+│
+├── controller/
+│   ├── TaskController.java
+│   └── UserController.java
+│
+├── dto/
+│   ├── TaskRequestDTO.java
+│   ├── TaskResponseDTO.java
+│   └── UserResponseDTO.java
+│
+├── exception/
+│   ├── DuplicateResourceException.java
+│   ├── ResourceConflictException.java
+│   ├── ResourceNotFoundException.java
+│   └── GlobalExceptionHandler.java
+│
+├── mapper/
+│   ├── TaskMapper.java
+│   └── UserMapper.java
+│
+├── model/
+│   ├── Task.java
+│   ├── User.java
+│   └── TaskStatus.java
+│
+├── repository/
+│   ├── TaskRepository.java
+│   └── UserRepository.java
+│
+├── service/
+│   ├── TaskService.java
+│   ├── UserService.java
+│   └── TaskStatusTransitionValidator.java
+│
+└── TaskManagementApplication.java
 ```
 
 ### Layer Responsibilities
 
-**Controller Layer**
-- Receives HTTP requests.
-- Maps URLs to Java methods.
-- Passes request data to the Service layer.
-- Returns API responses.
+| Layer | Responsibility |
+|---|---|
+| Controller | Handles HTTP requests and responses |
+| DTO | Transfers data between client and application |
+| Service | Contains business logic |
+| Repository | Performs database operations |
+| Model | Represents database entities |
+| Mapper | Converts entities into response DTOs |
+| Exception | Handles application errors centrally |
 
-**Service Layer**
-- Contains business logic.
-- Checks whether users and tasks exist.
-- Prevents duplicate email addresses.
-- Associates tasks with users.
-- Converts Model objects into Response DTOs.
+## Database Design
 
-**Repository Layer**
-- Stores and retrieves data.
-- Uses HashMap for in-memory storage.
-- Performs operations such as save, find, and delete.
+The application uses a relational database with two main entities.
 
-**Model Layer**
-- Represents User and Task objects.
-- Defines the data maintained by the application.
+### Users Table
 
-**DTO Layer**
-- Defines the structure of incoming requests and outgoing responses.
-- Separates API data from internal Model objects.
-- Applies validation rules to incoming data.
+| Column | Description |
+|---|---|
+| id | Primary key |
+| name | User name |
+| email | Unique email address |
+| created_at | Creation timestamp |
+| updated_at | Last modification timestamp |
 
-**Exception Layer**
-- Defines custom exceptions.
-- Handles errors centrally using GlobalExceptionHandler.
+### Tasks Table
 
-## 5. User and Task Relationship
+| Column | Description |
+|---|---|
+| id | Primary key |
+| title | Task title |
+| description | Task description |
+| status | Current task status |
+| user_id | Foreign key referencing users |
+| due_date | Task due date |
+| created_at | Creation timestamp |
+| updated_at | Last modification timestamp |
 
-The application implements a many-to-one relationship between Task and User.
+### Entity Relationship
 
-- One user can have multiple tasks.
-- Each task belongs to one user.
+One user can have multiple tasks, but each task belongs to one user.
 
-In the current in-memory implementation, the Task model holds a reference to a User object.
-
-## 6. API Base URL
-
-```text
-http://localhost:8081
-```
-
-User API base path:
+**Relationship: One-to-Many**
 
 ```text
-/api/users
+Users
+-----
+id (PK)
+name
+email
+   |
+   | 1
+   |
+   | M
+Tasks
+-----
+id (PK)
+title
+description
+status
+user_id (FK)
+due_date
 ```
 
-Task API base path:
+The relationship is implemented using `@ManyToOne` in the Task entity.
+
+## Task Status Workflow
+
+Available task statuses:
+
+- TODO
+- IN_PROGRESS
+- IN_REVIEW
+- DONE
+- CANCELLED
+
+Allowed transitions:
+
+| Current Status | Allowed Next Status |
+|---|---|
+| TODO | IN_PROGRESS, CANCELLED |
+| IN_PROGRESS | IN_REVIEW, DONE, CANCELLED |
+| IN_REVIEW | IN_PROGRESS, DONE, CANCELLED |
+| DONE | No further transitions |
+| CANCELLED | No further transitions |
+
+Invalid transitions are rejected by the application.
+
+## REST API Endpoints
+
+Base URL:
 
 ```text
-/api/tasks
+/api
 ```
 
-Refer to API_DOCUMENTATION.md for complete endpoint details and request examples.
+### User APIs
 
-## 7. Data Storage
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/users` | Create a user |
+| GET | `/api/users` | Get all users |
+| GET | `/api/users/{id}` | Get user by ID |
+| PUT | `/api/users/{id}` | Update user |
+| DELETE | `/api/users/{id}` | Delete user |
 
-The application currently uses Java HashMap collections in the Repository layer.
+### Task APIs
 
-- UserRepository stores users.
-- TaskRepository stores tasks.
-- Integer IDs are generated using an incrementing ID variable.
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks` | Get all tasks |
+| GET | `/api/tasks/{id}` | Get task by ID |
+| PUT | `/api/tasks/{id}` | Update task |
+| DELETE | `/api/tasks/{id}` | Delete task |
+| GET | `/api/tasks/status/{status}` | Filter tasks by status |
+| GET | `/api/tasks/user/{userId}` | Filter tasks by user ID |
 
-**Note:** This is in-memory storage. Data is lost when the application restarts. The current implementation does not use PostgreSQL, MySQL, or another persistent database.
+### Example: Create User
 
-## 8. Validation
+Request:
 
-The application uses Jakarta Bean Validation annotations such as:
+```http
+POST /api/users
+Content-Type: application/json
+```
 
-- @NotBlank
-- @NotNull
-- @Email
-- @Pattern
+```json
+{
+  "name": "Alice",
+  "email": "alice@example.com"
+}
+```
 
-Validation is triggered through @Valid in Controller methods.
+### Example: Create Task
 
-## 9. Exception Handling
+Request:
 
-The application uses centralized exception handling with @RestControllerAdvice.
+```http
+POST /api/tasks
+Content-Type: application/json
+```
 
-| Exception | HTTP Status |
-|---|---:|
-| ResourceNotFoundException | 404 Not Found |
-| DuplicateResourceException | 409 Conflict |
-| ResourceConflictException | 409 Conflict |
-| MethodArgumentNotValidException | 400 Bad Request |
+```json
+{
+  "title": "Learn Spring Boot",
+  "description": "Understand REST APIs and JPA",
+  "status": "TODO",
+  "userId": 1,
+  "dueDate": "2027-01-15"
+}
+```
 
-The ResourceConflictException entry applies after adding the user-deletion protection change.
+## Exception Handling
 
-## 10. Running the Application
+The application uses centralized exception handling through `GlobalExceptionHandler`.
+
+| Exception | Purpose |
+|---|---|
+| ResourceNotFoundException | Resource does not exist |
+| DuplicateResourceException | Duplicate user email |
+| ResourceConflictException | Business rule conflict |
+| Validation errors | Invalid request data |
+| Malformed request | Invalid JSON or request format |
+
+HTTP status codes include:
+
+- `200 OK`
+- `201 Created`
+- `204 No Content`
+- `400 Bad Request`
+- `404 Not Found`
+- `409 Conflict`
+- `500 Internal Server Error`
+
+## Getting Started
 
 ### Prerequisites
 
+Install the following:
+
 - Java 25
-- Maven
+- Git
+- MySQL or a compatible MySQL database
 - IntelliJ IDEA or another Java IDE
-- Postman
 
-### Steps
+### 1. Clone the Repository
 
-1. Clone or download the project.
-2. Open the project in IntelliJ IDEA.
-3. Ensure Java 25 is configured.
-4. Allow Maven to download dependencies.
-5. Run `TaskManagementApplication.java`.
+```bash
+git clone https://github.com/Naga-Pravalika09/task-management-api.git
+```
 
+Navigate into the project:
 
+```bash
+cd task-management-api
+```
 
-The application starts at:
+### 2. Configure Database
+
+Create a database:
+
+```sql
+CREATE DATABASE task_management;
+```
+
+Configure the following environment variables:
+
+```text
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=task_management
+DB_USERNAME=your_username
+DB_PASSWORD=your_password
+```
+
+The application reads database connection details from environment variables.
+
+### 3. Run the Application
+
+On Windows PowerShell:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+The application uses port `8081` by default unless the `PORT` environment variable is provided.
+
+Base URL:
 
 ```text
 http://localhost:8081
 ```
 
-## 11. API Testing
+## Testing
 
-The REST APIs can be tested using Postman.
+The project uses JUnit 5, Mockito, and Spring MVC Test.
 
-Use the requests and sample JSON bodies provided in API_DOCUMENTATION.md.
+Testing covers:
+
+- Service-layer business logic.
+- Controller endpoints.
+- Repository behavior.
+- DTO mapping.
+- Input validation.
+- Exception handling.
+- Task status transitions.
+
+Run all tests:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+Run the complete Maven verification lifecycle:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+JaCoCo generates code coverage reports.
+
+Report location:
+
+```text
+target/site/jacoco/index.html
+```
+
+The project is configured to enforce 100% line and branch coverage through its JaCoCo verification rules.
+
+## Code Quality
+
+SonarCloud is integrated to analyze:
+
+- Code duplication.
+- Code smells.
+- Bugs.
+- Maintainability.
+- Test coverage.
+
+The analysis runs through the GitHub Actions workflow.
+
+## Docker
+
+The application is packaged as a Docker image.
+
+Published image:
+
+```text
+yaganagapravalika/task-management-api:1.0
+```
+
+Pull the image:
+
+```bash
+docker pull yaganagapravalika/task-management-api:1.0
+```
+
+Run the container with the required database environment variables:
+
+```bash
+docker run -p 8081:8081 \
+  -e PORT=8081 \
+  -e DB_HOST=your_database_host \
+  -e DB_PORT=4000 \
+  -e DB_NAME=test \
+  -e DB_USERNAME=your_username \
+  -e DB_PASSWORD=your_password \
+  yaganagapravalika/task-management-api:1.0
+```
+
+Replace the database values with your actual configuration.
+
+## CI/CD Pipeline
+
+GitHub Actions is used to automate the build, test, quality analysis, and Docker image publishing workflows.
+
+The pipeline includes:
+
+1. Checkout source code.
+2. Set up the required Java environment.
+3. Build the Spring Boot application.
+4. Execute automated tests.
+5. Generate JaCoCo coverage reports.
+6. Perform SonarCloud analysis.
+7. Validate commit messages and pull request titles.
+8. Build and publish the Docker image.
+
+The workflows help maintain consistent code quality and automate project delivery.
+
+## Deployment
+
+The application is deployed using:
+
+- **Render** – application hosting.
+- **Docker Hub** – container image registry.
+- **TiDB Cloud** – managed MySQL-compatible database.
+
+Deployed application:
+
+https://task-management-api-d7x5.onrender.com
+
+API base path:
+
+```text
+https://task-management-api-d7x5.onrender.com/api
+```
+
+Database credentials and other sensitive configuration are supplied through environment variables rather than committed to the repository.
 
 
-
-## 12. Conclusion
-
-The Task Management API demonstrates the development of RESTful backend services using Spring Boot and Java. It applies layered architecture, DTOs, dependency injection, validation, custom exception handling, and in-memory data storage.
+*Built as a Spring Boot backend project to practice REST API development, relational database integration, layered architecture, automated testing, code quality, and CI/CD.*
