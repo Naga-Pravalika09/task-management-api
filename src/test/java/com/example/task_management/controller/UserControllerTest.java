@@ -27,11 +27,11 @@ class UserControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    // Mocks the service because this test focuses on the controller.
     @MockitoBean
     private UserService userService;
 
-
-    // Helper method to create response DTO
+    // Creates sample response data for controller tests.
     private UserResponseDTO createResponse() {
         return new UserResponseDTO(
                 1,
@@ -41,7 +41,6 @@ class UserControllerTest {
                 LocalDateTime.now()
         );
     }
-
 
     // TEST 1: Create user
     @Test
@@ -63,12 +62,10 @@ class UserControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Harshini"))
-                .andExpect(jsonPath("$.email")
-                        .value("harshini@gmail.com"));
+                .andExpect(jsonPath("$.email").value("harshini@gmail.com"));
 
         verify(userService).addUser(any(UserRequestDTO.class));
     }
-
 
     // TEST 2: Get all users
     @Test
@@ -85,7 +82,6 @@ class UserControllerTest {
         verify(userService).getAllUsers();
     }
 
-
     // TEST 3: Get user by ID
     @Test
     void shouldGetUserById() throws Exception {
@@ -100,7 +96,6 @@ class UserControllerTest {
 
         verify(userService).getUserById(1);
     }
-
 
     // TEST 4: Update user
     @Test
@@ -128,7 +123,6 @@ class UserControllerTest {
                 eq(1), any(UserRequestDTO.class));
     }
 
-
     // TEST 5: Delete user
     @Test
     void shouldDeleteUser() throws Exception {
@@ -140,7 +134,6 @@ class UserControllerTest {
 
         verify(userService).deleteUser(1);
     }
-
 
     // TEST 6: Validation - blank name
     @Test
@@ -161,7 +154,6 @@ class UserControllerTest {
         verify(userService, never())
                 .addUser(any(UserRequestDTO.class));
     }
-
 
     // TEST 7: Validation - invalid email
     @Test

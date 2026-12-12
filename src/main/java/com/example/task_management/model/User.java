@@ -1,3 +1,4 @@
+
 package com.example.task_management.model;
 
 import jakarta.persistence.*;
@@ -23,6 +24,7 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    // Required by JPA.
     public User() {
     }
 
@@ -31,12 +33,14 @@ public class User {
         this.email = email;
     }
 
+    // Sets timestamps automatically before inserting a user.
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = createdAt;
     }
 
+    // Updates timestamp whenever user details change.
     @PreUpdate
     protected void onUpdate() {
         updatedAt = LocalDateTime.now();
@@ -44,12 +48,16 @@ public class User {
 
     public Integer getId() { return id; }
     public void setId(Integer id) { this.id = id; }
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

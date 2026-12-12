@@ -1,9 +1,10 @@
+
 package com.example.task_management.service;
 
 import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
-import com.example.task_management.exception.ResourceConflictException;
 import com.example.task_management.exception.ResourceNotFoundException;
+import com.example.task_management.mapper.TaskMapper;
 import com.example.task_management.model.Task;
 import com.example.task_management.model.TaskStatus;
 import com.example.task_management.model.User;
@@ -17,16 +18,29 @@ import java.util.List;
 @Service
 @Transactional
 public class TaskService {
+
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final TaskMapper taskMapper;
+    private final TaskStatusTransitionValidator statusValidator;
 
-    public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
+    // Constructor injection supplies all required dependencies.
+    public TaskService(TaskRepository taskRepository,
+                       UserRepository userRepository,
+                       TaskMapper taskMapper,
+                       TaskStatusTransitionValidator statusValidator) {
+
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.taskMapper = taskMapper;
+        this.statusValidator = statusValidator;
     }
 
+    // Creates a task after verifying that its assigned user exists.
     public TaskResponseDTO addTask(TaskRequestDTO request) {
+
         User user = getUserOrThrow(request.getUserId());
+
         Task task = new Task(
                 request.getTitle().trim(),
                 request.getDescription().trim(),
@@ -34,87 +48,97 @@ public class TaskService {
                 user,
                 request.getDueDate()
         );
-        return convertToResponseDTO(taskRepository.save(task));
+
+        Task savedTask = taskRepository.save(task);
+
+        return taskMapper.toResponseDTO(savedTask);
     }
 
+    // Retrieves all tasks and converts them into response DTOs.
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getAllTasks() {
+
         return taskRepository.findAll().stream()
-                .map(this::convertToResponseDTO).toList();
+                .map(taskMapper::toResponseDTO)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public TaskResponseDTO getTaskById(Integer id) {
-        return convertToResponseDTO(getTaskOrThrow(id));
+
+        return taskMapper.toResponseDTO(getTaskOrThrow(id));
     }
 
+    // Updates task details after validating the requested status change.
     public TaskResponseDTO updateTask(Integer id, TaskRequestDTO request) {
+
         Task task = getTaskOrThrow(id);
         User user = getUserOrThrow(request.getUserId());
 
         if (task.getStatus() != request.getStatus()) {
-            validateStatusTransition(task.getStatus(), request.getStatus());
+            statusValidator.validate(task.getStatus(), request.getStatus());
         }
+
         task.setTitle(request.getTitle().trim());
         task.setDescription(request.getDescription().trim());
         task.setStatus(request.getStatus());
         task.setUser(user);
         task.setDueDate(request.getDueDate());
-        return convertToResponseDTO(taskRepository.save(task));
+
+        return taskMapper.toResponseDTO(taskRepository.save(task));
     }
 
+    // Updates only the status of an existing task.
     public TaskResponseDTO updateTaskStatus(Integer id, TaskStatus newStatus) {
-        Task task = getTaskOrThrow(id);
-        validateStatusTransition(task.getStatus(), newStatus);
-        task.setStatus(newStatus);
-        return convertToResponseDTO(taskRepository.save(task));
-    }
 
-    private void validateStatusTransition(TaskStatus current, TaskStatus next) {
-        boolean allowed = switch (current) {
-            case TODO -> next == TaskStatus.IN_PROGRESS || next == TaskStatus.CANCELLED;
-            case IN_PROGRESS -> next == TaskStatus.IN_REVIEW ||
-                    next == TaskStatus.DONE || next == TaskStatus.CANCELLED;
-            case IN_REVIEW -> next == TaskStatus.IN_PROGRESS ||
-                    next == TaskStatus.DONE || next == TaskStatus.CANCELLED;
-            case DONE, CANCELLED -> false;
-        };
-        if (!allowed) {
-            throw new ResourceConflictException(
-                    "Status cannot be changed from " + current + " to " + next);
-        }
+        Task task = getTaskOrThrow(id);
+
+        statusValidator.validate(task.getStatus(), newStatus);
+        task.setStatus(newStatus);
+
+        return taskMapper.toResponseDTO(taskRepository.save(task));
     }
 
     public void deleteTask(Integer id) {
+
         taskRepository.delete(getTaskOrThrow(id));
     }
 
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByStatus(TaskStatus status) {
+
         return taskRepository.findByStatus(status).stream()
-                .map(this::convertToResponseDTO).toList();
+                .map(taskMapper::toResponseDTO)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTasksByUserId(Integer userId) {
+
         getUserOrThrow(userId);
+
         return taskRepository.findByUserId(userId).stream()
-                .map(this::convertToResponseDTO).toList();
+                .map(taskMapper::toResponseDTO)
+                .toList();
     }
 
+    // Reusable lookup that throws an exception when the user does not exist.
     private User getUserOrThrow(Integer id) {
+
         return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found with ID: " + id));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with ID: " + id
+                        ));
     }
 
+    // Reusable lookup that throws an exception when the task does not exist.
     private Task getTaskOrThrow(Integer id) {
-        return taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with ID: " + id));
-    }
 
-    private TaskResponseDTO convertToResponseDTO(Task task) {
-        return new TaskResponseDTO(task.getId(), task.getTitle(), task.getDescription(),
-                task.getStatus(), task.getUser().getId(), task.getUser().getName(),
-                task.getDueDate(), task.getCreatedAt(), task.getUpdatedAt());
+        return taskRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Task not found with ID: " + id
+                        ));
     }
 }

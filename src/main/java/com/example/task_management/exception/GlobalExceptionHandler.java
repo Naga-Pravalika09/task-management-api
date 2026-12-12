@@ -1,3 +1,4 @@
+
 package com.example.task_management.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,24 +17,32 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // Handles requests for resources that do not exist.
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNotFound(
-            ResourceNotFoundException ex, HttpServletRequest request) {
+            ResourceNotFoundException ex,
+            HttpServletRequest request) {
+
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
+    // Handles duplicate data and business-rule conflicts.
     @ExceptionHandler({
             DuplicateResourceException.class,
             ResourceConflictException.class
     })
     public ResponseEntity<Map<String, Object>> handleConflict(
-            RuntimeException ex, HttpServletRequest request) {
+            RuntimeException ex,
+            HttpServletRequest request) {
+
         return build(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
+    // Handles DTO validation failures.
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(
-            MethodArgumentNotValidException ex, HttpServletRequest request) {
+            MethodArgumentNotValidException ex,
+            HttpServletRequest request) {
 
         String message = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
@@ -42,30 +51,50 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, message, request);
     }
 
+    // Handles malformed JSON and invalid enum values.
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidBody(
-            HttpMessageNotReadableException ex, HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST,
-                "Invalid request body or enum value.", request);
+            HttpMessageNotReadableException ex,
+            HttpServletRequest request) {
+
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request body or enum value.",
+                request
+        );
     }
 
+    // Handles invalid URL parameter types.
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(
-            MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        return build(HttpStatus.BAD_REQUEST,
-                "Invalid value for parameter: " + ex.getName(), request);
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+
+        return build(
+                HttpStatus.BAD_REQUEST,
+                "Invalid value for parameter: " + ex.getName(),
+                request
+        );
     }
 
-
+    // Handles unexpected errors without exposing internal details.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(
-            Exception ex, HttpServletRequest request) {
-        return build(HttpStatus.INTERNAL_SERVER_ERROR,
-                "An unexpected error occurred.", request);
+            Exception ex,
+            HttpServletRequest request) {
+
+        return build(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "An unexpected error occurred.",
+                request
+        );
     }
 
+    // Creates a consistent error response for all exception handlers.
     private ResponseEntity<Map<String, Object>> build(
-            HttpStatus status, String message, HttpServletRequest request) {
+            HttpStatus status,
+            String message,
+            HttpServletRequest request) {
 
         Map<String, Object> body = Map.of(
                 "timestamp", LocalDateTime.now(),

@@ -5,6 +5,7 @@ import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.exception.ResourceConflictException;
 import com.example.task_management.exception.ResourceNotFoundException;
+import com.example.task_management.mapper.TaskMapper;
 import com.example.task_management.model.Task;
 import com.example.task_management.model.TaskStatus;
 import com.example.task_management.model.User;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
@@ -38,15 +40,26 @@ class TaskServiceTest {
     @Mock
     UserRepository userRepository;
 
+    // Uses the real mapper for entity-to-DTO conversion.
+    @Spy
+    TaskMapper taskMapper = new TaskMapper();
+
+    // Uses the real validator to check status transitions.
+    @Spy
+    TaskStatusTransitionValidator statusValidator =
+            new TaskStatusTransitionValidator();
+
     @InjectMocks
     TaskService taskService;
 
+    // Creates a sample user for testing.
     private User user() {
         User u = new User("Alice", "alice@example.com");
         u.setId(1);
         return u;
     }
 
+    // Creates a sample task for testing.
     private Task task(TaskStatus status) {
         Task t = new Task(
                 "Title",
@@ -63,6 +76,7 @@ class TaskServiceTest {
         return t;
     }
 
+    // Creates a sample request DTO.
     private TaskRequestDTO request(TaskStatus status) {
         return new TaskRequestDTO(
                 " New title ",
@@ -73,9 +87,11 @@ class TaskServiceTest {
         );
     }
 
+    // Test 1: Create task successfully.
     @Test
     void shouldCreateTask_whenUserExists() {
-        when(userRepository.findById(1)).thenReturn(Optional.of(user()));
+        when(userRepository.findById(1))
+                .thenReturn(Optional.of(user()));
 
         when(taskRepository.save(any(Task.class)))
                 .thenAnswer(i -> {
@@ -92,9 +108,11 @@ class TaskServiceTest {
         assertEquals("Alice", result.getUserName());
     }
 
+    // Test 2: Reject task creation for an unknown user.
     @Test
     void shouldThrowNotFound_whenCreatingTaskForUnknownUser() {
-        when(userRepository.findById(1)).thenReturn(Optional.empty());
+        when(userRepository.findById(1))
+                .thenReturn(Optional.empty());
 
         assertEquals(
                 "User not found with ID: 1",
@@ -105,6 +123,7 @@ class TaskServiceTest {
         );
     }
 
+    // Test 3: Get all tasks.
     @Test
     void shouldReturnAllTasks_whenTasksExist() {
         when(taskRepository.findAll())
@@ -113,13 +132,16 @@ class TaskServiceTest {
         assertEquals(1, taskService.getAllTasks().size());
     }
 
+    // Test 4: Return an empty list when no tasks exist.
     @Test
     void shouldReturnEmptyList_whenNoTasksExist() {
-        when(taskRepository.findAll()).thenReturn(List.of());
+        when(taskRepository.findAll())
+                .thenReturn(List.of());
 
         assertTrue(taskService.getAllTasks().isEmpty());
     }
 
+    // Test 5: Get a task using its ID.
     @Test
     void shouldReturnTask_whenIdExists() {
         when(taskRepository.findById(10))
@@ -128,9 +150,11 @@ class TaskServiceTest {
         assertEquals("Title", taskService.getTaskById(10).getTitle());
     }
 
+    // Test 6: Handle an unknown task ID.
     @Test
     void shouldThrowNotFound_whenGettingUnknownTask() {
-        when(taskRepository.findById(99)).thenReturn(Optional.empty());
+        when(taskRepository.findById(99))
+                .thenReturn(Optional.empty());
 
         assertEquals(
                 "Task not found with ID: 99",
@@ -141,13 +165,17 @@ class TaskServiceTest {
         );
     }
 
+    // Test 7: Update task without changing its status.
     @Test
     void shouldUpdateTask_whenStatusDoesNotChange() {
         Task t = task(TaskStatus.TODO);
 
-        when(taskRepository.findById(10)).thenReturn(Optional.of(t));
-        when(userRepository.findById(1)).thenReturn(Optional.of(user()));
-        when(taskRepository.save(t)).thenReturn(t);
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+        when(userRepository.findById(1))
+                .thenReturn(Optional.of(user()));
+        when(taskRepository.save(t))
+                .thenReturn(t);
 
         TaskResponseDTO result =
                 taskService.updateTask(10, request(TaskStatus.TODO));
@@ -155,13 +183,17 @@ class TaskServiceTest {
         assertEquals("New title", result.getTitle());
     }
 
+    // Test 8: Update task with an allowed status transition.
     @Test
     void shouldUpdateTask_whenStatusTransitionIsAllowed() {
         Task t = task(TaskStatus.TODO);
 
-        when(taskRepository.findById(10)).thenReturn(Optional.of(t));
-        when(userRepository.findById(1)).thenReturn(Optional.of(user()));
-        when(taskRepository.save(t)).thenReturn(t);
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+        when(userRepository.findById(1))
+                .thenReturn(Optional.of(user()));
+        when(taskRepository.save(t))
+                .thenReturn(t);
 
         assertEquals(
                 TaskStatus.IN_PROGRESS,
@@ -172,9 +204,11 @@ class TaskServiceTest {
         );
     }
 
+    // Test 9: Reject updating an unknown task.
     @Test
     void shouldThrowNotFound_whenUpdatingUnknownTask() {
-        when(taskRepository.findById(10)).thenReturn(Optional.empty());
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
@@ -182,12 +216,14 @@ class TaskServiceTest {
         );
     }
 
+    // Test 10: Reject updating a task with an unknown user.
     @Test
     void shouldThrowNotFound_whenUpdatingTaskToUnknownUser() {
         when(taskRepository.findById(10))
                 .thenReturn(Optional.of(task(TaskStatus.TODO)));
 
-        when(userRepository.findById(1)).thenReturn(Optional.empty());
+        when(userRepository.findById(1))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
@@ -195,8 +231,7 @@ class TaskServiceTest {
         );
     }
 
-    // VALID STATUS TRANSITIONS
-
+    // Test 11: Check all valid status transitions.
     @ParameterizedTest
     @CsvSource({
             "TODO, IN_PROGRESS",
@@ -214,7 +249,8 @@ class TaskServiceTest {
     ) {
         Task t = task(currentStatus);
 
-        when(taskRepository.findById(10)).thenReturn(Optional.of(t));
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
 
         when(taskRepository.save(any(Task.class)))
                 .thenAnswer(i -> i.getArgument(0));
@@ -225,8 +261,7 @@ class TaskServiceTest {
         assertEquals(newStatus, result.getStatus());
     }
 
-    // INVALID STATUS TRANSITIONS
-
+    // Test 12: Reject all invalid status transitions.
     @ParameterizedTest
     @CsvSource({
             "TODO, DONE",
@@ -244,7 +279,8 @@ class TaskServiceTest {
     ) {
         Task t = task(currentStatus);
 
-        when(taskRepository.findById(10)).thenReturn(Optional.of(t));
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
 
         assertThrows(
                 ResourceConflictException.class,
@@ -254,9 +290,11 @@ class TaskServiceTest {
         verify(taskRepository, never()).save(any(Task.class));
     }
 
+    // Test 13: Handle status update for an unknown task.
     @Test
     void shouldThrowNotFound_whenUpdatingStatusForUnknownTask() {
-        when(taskRepository.findById(10)).thenReturn(Optional.empty());
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
@@ -264,20 +302,24 @@ class TaskServiceTest {
         );
     }
 
+    // Test 14: Delete an existing task.
     @Test
     void shouldDeleteTask_whenTaskExists() {
         Task t = task(TaskStatus.TODO);
 
-        when(taskRepository.findById(10)).thenReturn(Optional.of(t));
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
 
         taskService.deleteTask(10);
 
         verify(taskRepository).delete(t);
     }
 
+    // Test 15: Handle deleting an unknown task.
     @Test
     void shouldThrowNotFound_whenDeletingUnknownTask() {
-        when(taskRepository.findById(10)).thenReturn(Optional.empty());
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
@@ -285,6 +327,7 @@ class TaskServiceTest {
         );
     }
 
+    // Test 16: Search tasks by status.
     @Test
     void shouldReturnTasksByStatus_whenMatchesExist() {
         when(taskRepository.findByStatus(TaskStatus.TODO))
@@ -296,17 +339,22 @@ class TaskServiceTest {
         );
     }
 
+    // Test 17: Return an empty list when status has no matching tasks.
     @Test
     void shouldReturnEmptyTasksByStatus_whenNoMatchesExist() {
         when(taskRepository.findByStatus(TaskStatus.DONE))
                 .thenReturn(List.of());
 
-        assertTrue(taskService.getTasksByStatus(TaskStatus.DONE).isEmpty());
+        assertTrue(
+                taskService.getTasksByStatus(TaskStatus.DONE).isEmpty()
+        );
     }
 
+    // Test 18: Search tasks belonging to an existing user.
     @Test
     void shouldReturnTasksByUser_whenUserExists() {
-        when(userRepository.findById(1)).thenReturn(Optional.of(user()));
+        when(userRepository.findById(1))
+                .thenReturn(Optional.of(user()));
 
         when(taskRepository.findByUserId(1))
                 .thenReturn(List.of(task(TaskStatus.TODO)));
@@ -314,18 +362,23 @@ class TaskServiceTest {
         assertEquals(1, taskService.getTasksByUserId(1).size());
     }
 
+    // Test 19: Return an empty list when the user has no tasks.
     @Test
     void shouldReturnEmptyTasksByUser_whenUserHasNoTasks() {
-        when(userRepository.findById(1)).thenReturn(Optional.of(user()));
+        when(userRepository.findById(1))
+                .thenReturn(Optional.of(user()));
 
-        when(taskRepository.findByUserId(1)).thenReturn(List.of());
+        when(taskRepository.findByUserId(1))
+                .thenReturn(List.of());
 
         assertTrue(taskService.getTasksByUserId(1).isEmpty());
     }
 
+    // Test 20: Reject searching tasks for an unknown user.
     @Test
     void shouldThrowNotFound_whenSearchingTasksForUnknownUser() {
-        when(userRepository.findById(1)).thenReturn(Optional.empty());
+        when(userRepository.findById(1))
+                .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
