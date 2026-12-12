@@ -6,8 +6,6 @@ import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.model.TaskStatus;
 import com.example.task_management.service.TaskService;
 
-import tools.jackson.databind.ObjectMapper;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,14 +29,11 @@ class TaskControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
+    // Mock the service because this test focuses on the controller.
     @MockitoBean
     private TaskService taskService;
 
-
-    // Helper method to create response DTO
+    // Creates a sample response for testing.
     private TaskResponseDTO createResponse() {
         return new TaskResponseDTO(
                 1,
@@ -53,15 +48,11 @@ class TaskControllerTest {
         );
     }
 
-
-    // TEST 1: Create task
+    // Test 1: Create task.
     @Test
     void shouldCreateTask() throws Exception {
-
-        TaskResponseDTO response = createResponse();
-
         when(taskService.addTask(any(TaskRequestDTO.class)))
-                .thenReturn(response);
+                .thenReturn(createResponse());
 
         String requestJson = """
                 {
@@ -84,47 +75,38 @@ class TaskControllerTest {
         verify(taskService).addTask(any(TaskRequestDTO.class));
     }
 
-
-    // TEST 2: Get all tasks
+    // Test 2: Get all tasks.
     @Test
     void shouldGetAllTasks() throws Exception {
-
         when(taskService.getAllTasks())
                 .thenReturn(List.of(createResponse()));
 
         mockMvc.perform(get("/api/tasks"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title")
-                        .value("Learn Spring Boot"));
+                .andExpect(jsonPath("$[0].title").value("Learn Spring Boot"));
 
         verify(taskService).getAllTasks();
     }
 
-
-    // TEST 3: Get task by ID
+    // Test 3: Get task by ID.
     @Test
     void shouldGetTaskById() throws Exception {
-
         when(taskService.getTaskById(1))
                 .thenReturn(createResponse());
 
         mockMvc.perform(get("/api/tasks/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title")
-                        .value("Learn Spring Boot"));
+                .andExpect(jsonPath("$.title").value("Learn Spring Boot"));
 
         verify(taskService).getTaskById(1);
     }
 
-
-    // TEST 4: Update task
+    // Test 4: Update task.
     @Test
     void shouldUpdateTask() throws Exception {
-
-        when(taskService.updateTask(
-                eq(1), any(TaskRequestDTO.class)))
+        when(taskService.updateTask(eq(1), any(TaskRequestDTO.class)))
                 .thenReturn(createResponse());
 
         String requestJson = """
@@ -142,18 +124,14 @@ class TaskControllerTest {
                         .content(requestJson))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.title")
-                        .value("Learn Spring Boot"));
+                .andExpect(jsonPath("$.title").value("Learn Spring Boot"));
 
-        verify(taskService).updateTask(
-                eq(1), any(TaskRequestDTO.class));
+        verify(taskService).updateTask(eq(1), any(TaskRequestDTO.class));
     }
 
-
-    // TEST 5: Delete task
+    // Test 5: Delete task.
     @Test
     void shouldDeleteTask() throws Exception {
-
         doNothing().when(taskService).deleteTask(1);
 
         mockMvc.perform(delete("/api/tasks/1"))
@@ -162,11 +140,9 @@ class TaskControllerTest {
         verify(taskService).deleteTask(1);
     }
 
-
-    // TEST 6: Search tasks by status
+    // Test 6: Search tasks by status.
     @Test
     void shouldGetTasksByStatus() throws Exception {
-
         when(taskService.getTasksByStatus(TaskStatus.TODO))
                 .thenReturn(List.of(createResponse()));
 
@@ -178,11 +154,9 @@ class TaskControllerTest {
         verify(taskService).getTasksByStatus(TaskStatus.TODO);
     }
 
-
-    // TEST 7: Search tasks by user ID
+    // Test 7: Search tasks by user ID.
     @Test
     void shouldGetTasksByUserId() throws Exception {
-
         when(taskService.getTasksByUserId(1))
                 .thenReturn(List.of(createResponse()));
 
@@ -194,11 +168,9 @@ class TaskControllerTest {
         verify(taskService).getTasksByUserId(1);
     }
 
-
-    // TEST 8: Validation - blank title
+    // Test 8: Reject a task with a blank title.
     @Test
     void shouldReturnBadRequest_whenTitleIsBlank() throws Exception {
-
         String requestJson = """
                 {
                     "title": "",
@@ -214,7 +186,7 @@ class TaskControllerTest {
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
 
-        verify(taskService, never())
-                .addTask(any(TaskRequestDTO.class));
+        // Invalid input should not reach the service.
+        verify(taskService, never()).addTask(any(TaskRequestDTO.class));
     }
 }

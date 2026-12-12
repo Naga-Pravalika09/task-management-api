@@ -1,3 +1,4 @@
+
 package com.example.task_management.controller;
 
 import com.example.task_management.dto.TaskRequestDTO;
@@ -16,31 +17,34 @@ import java.util.List;
 public class TaskController {
 
     private final TaskService taskService;
+
+    // Constructor injection provides the service dependency.
     public TaskController(TaskService taskService) {
         this.taskService = taskService;
     }
 
-    // CREATE TASK
+    // Creates a task and returns HTTP 201.
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TaskResponseDTO addTask(
             @Valid @RequestBody TaskRequestDTO request) {
+
         return taskService.addTask(request);
     }
 
-    // GET ALL TASKS
+    // Retrieves all tasks.
     @GetMapping
     public List<TaskResponseDTO> getAllTasks() {
         return taskService.getAllTasks();
     }
 
-    // GET TASK BY ID
+    // Retrieves a task using its ID.
     @GetMapping("/{id}")
     public TaskResponseDTO getTaskById(@PathVariable Integer id) {
         return taskService.getTaskById(id);
     }
 
-    // UPDATE TASK
+    // Updates the complete task details.
     @PutMapping("/{id}")
     public TaskResponseDTO updateTask(
             @PathVariable Integer id,
@@ -49,24 +53,26 @@ public class TaskController {
         return taskService.updateTask(id, request);
     }
 
-    // DELETE TASK
+    // Deletes a task and returns HTTP 204.
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteTask(@PathVariable Integer id) {
         taskService.deleteTask(id);
     }
 
-    // SEARCH TASKS BY STATUS
+    // Searches tasks by their status.
     @GetMapping("/status/{status}")
     public List<TaskResponseDTO> getTasksByStatus(
             @PathVariable TaskStatus status) {
+
         return taskService.getTasksByStatus(status);
     }
 
-    // SEARCH TASKS BY USER ID
+    // Retrieves all tasks assigned to a particular user.
     @GetMapping("/user/{userId}")
     public List<TaskResponseDTO> getTasksByUserId(
             @PathVariable Integer userId) {
+
         return taskService.getTasksByUserId(userId);
     }
 }

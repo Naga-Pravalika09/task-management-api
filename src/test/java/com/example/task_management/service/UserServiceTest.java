@@ -6,6 +6,7 @@ import com.example.task_management.dto.UserResponseDTO;
 import com.example.task_management.exception.DuplicateResourceException;
 import com.example.task_management.exception.ResourceConflictException;
 import com.example.task_management.exception.ResourceNotFoundException;
+import com.example.task_management.mapper.UserMapper;
 import com.example.task_management.model.User;
 import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -33,6 +35,10 @@ class UserServiceTest {
     @Mock
     private TaskRepository taskRepository;
 
+    // Uses the real mapper to test actual DTO conversion.
+    @Spy
+    private UserMapper userMapper = new UserMapper();
+
     @InjectMocks
     private UserService userService;
 
@@ -47,9 +53,9 @@ class UserServiceTest {
     }
 
     // 1. Create user successfully
-
     @Test
     void shouldCreateUser_whenEmailIsUnique() {
+
         when(userRepository.existsByEmailIgnoreCase("harshini@gmail.com"))
                 .thenReturn(false);
 
@@ -68,9 +74,9 @@ class UserServiceTest {
     }
 
     // 2. Normalize email
-
     @Test
     void shouldNormalizeEmail_whenCreatingUser() {
+
         UserRequestDTO request =
                 new UserRequestDTO(" Harshini ", " HARSHINI@GMAIL.COM ");
 
@@ -91,9 +97,9 @@ class UserServiceTest {
     }
 
     // 3. Duplicate email
-
     @Test
     void shouldThrowDuplicateException_whenEmailAlreadyExists() {
+
         when(userRepository.existsByEmailIgnoreCase("harshini@gmail.com"))
                 .thenReturn(true);
 
@@ -106,9 +112,9 @@ class UserServiceTest {
     }
 
     // 4. Get all users
-
     @Test
     void shouldReturnAllUsers() {
+
         when(userRepository.findAll())
                 .thenReturn(List.of(createUser()));
 
@@ -116,18 +122,18 @@ class UserServiceTest {
     }
 
     // 5. Get empty user list
-
     @Test
     void shouldReturnEmptyList_whenNoUsersExist() {
+
         when(userRepository.findAll()).thenReturn(List.of());
 
         assertTrue(userService.getAllUsers().isEmpty());
     }
 
     // 6. Get user by ID
-
     @Test
     void shouldReturnUser_whenIdExists() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.of(createUser()));
 
@@ -137,9 +143,9 @@ class UserServiceTest {
     }
 
     // 7. User not found
-
     @Test
     void shouldThrowNotFound_whenUserDoesNotExist() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.empty());
 
@@ -150,9 +156,9 @@ class UserServiceTest {
     }
 
     // 8. Update user successfully
-
     @Test
     void shouldUpdateUser_whenUserExists() {
+
         User user = createUser();
 
         UserRequestDTO request =
@@ -173,9 +179,9 @@ class UserServiceTest {
     }
 
     // 9. Update user with same email
-
     @Test
     void shouldAllowSameEmail_whenUpdatingSameUser() {
+
         User user = createUser();
 
         when(userRepository.findById(1))
@@ -193,9 +199,9 @@ class UserServiceTest {
     }
 
     // 10. Update with another user's email
-
     @Test
     void shouldThrowDuplicateException_whenUpdatingToAnotherUsersEmail() {
+
         User user = createUser();
 
         User anotherUser =
@@ -220,9 +226,9 @@ class UserServiceTest {
     }
 
     // 11. Update unknown user
-
     @Test
     void shouldThrowNotFound_whenUpdatingUnknownUser() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.empty());
 
@@ -233,9 +239,9 @@ class UserServiceTest {
     }
 
     // 12. Delete user successfully
-
     @Test
     void shouldDeleteUser_whenNoTasksExist() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.of(createUser()));
 
@@ -248,9 +254,9 @@ class UserServiceTest {
     }
 
     // 13. Prevent deletion when tasks exist
-
     @Test
     void shouldThrowConflict_whenUserHasTasks() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.of(createUser()));
 
@@ -266,9 +272,9 @@ class UserServiceTest {
     }
 
     // 14. Delete unknown user
-
     @Test
     void shouldThrowNotFound_whenDeletingUnknownUser() {
+
         when(userRepository.findById(1))
                 .thenReturn(Optional.empty());
 
