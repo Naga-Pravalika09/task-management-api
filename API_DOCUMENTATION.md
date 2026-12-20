@@ -1,5 +1,90 @@
 # Task Management API – API Documentation
 
+## Authentication and authorization
+
+All `/api/**` routes require `Authorization: Bearer <accessToken>`, except `POST /api/auth/login`. The `POST /mock/email` route is also public for the assignment’s mock provider. All other paths are denied unless explicitly configured.
+
+`POST /api/auth/login` accepts:
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "your-provisioned-password"
+}
+```
+
+Successful response (`200 OK`):
+
+```json
+{
+  "accessToken": "<signed-token>",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+```
+
+Invalid credentials return `401 Unauthorized`. The signed HS256 token expires after 15 minutes. Send it in the `Authorization` header on each protected request. No refresh token is issued; log in again after expiry. A valid token without the required role returns `403 Forbidden`.
+
+Only `ADMIN` can create, update, or delete accounts through `/api/users` and can access `/api/admin/**`. Authenticated users retain read access to user endpoints. The last administrator cannot be deleted. Newly provisioned accounts always receive the `USER` role; role input is ignored. `PUT /api/users/{id}` updates only name and email and cannot change a password or role. Admins can set an initial or replacement password through `PUT /api/admin/users/{id}/password` with `{"password":"at-least-12-characters"}`; success is `204 No Content`.
+
+### Required environment variables
+
+| Variable | Purpose |
+|---|---|
+| `JWT_SECRET_BASE64` | Required Base64 encoding of at least 32 cryptographically random bytes used to sign JWTs. Keep it secret and stable across app instances. |
+| `DB_HOST` | MySQL/TiDB host |
+| `DB_USERNAME` | Database username |
+| `DB_PASSWORD` | Database password |
+| `DB_NAME` | Database name; defaults to `test` |
+| `DB_PORT` | Database port; defaults to `4000` |
+| `PORT` | HTTP port; defaults to `8081` |
+| `BOOTSTRAP_ADMIN_NAME` | Optional first-run bootstrap admin name; set all three bootstrap variables together. |
+| `BOOTSTRAP_ADMIN_EMAIL` | Optional first-run bootstrap admin email. |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Optional first-run password (minimum 12 characters); stored only as a BCrypt hash. |
+
+PowerShell local setup (provide your own database settings):
+
+```powershell
+$env:JWT_SECRET_BASE64 = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:DB_HOST = Read-Host "Database host"
+$env:DB_USERNAME = Read-Host "Database username"
+$env:DB_PASSWORD = Read-Host "Database password"
+$env:DB_NAME = Read-Host "Database name"
+$env:BOOTSTRAP_ADMIN_NAME = Read-Host "Initial admin name"
+$env:BOOTSTRAP_ADMIN_EMAIL = Read-Host "Initial admin email"
+$securePassword = Read-Host "Initial admin password" -AsSecureString
+$env:BOOTSTRAP_ADMIN_PASSWORD = ConvertFrom-SecureString $securePassword -AsPlainText
+mvn spring-boot:run
+```
+
+Keep the signing key and bootstrap password in a local secret store or environment; do not commit them. After the first admin exists, bootstrap settings may be omitted. On a restart, an existing matching account is left as-is; the bootstrap flow does not reset its password or promote an existing account.
+
+### Existing database migration and password backfill
+
+Back up the database first. Add `password_hash VARCHAR(100) NULL` and `role VARCHAR(20) NULL` to `users` (or let Hibernate’s existing `ddl-auto=update` add the nullable columns). Do not add a default password and do not delete or recreate user rows. Backfill missing roles as `USER`:
+
+```sql
+UPDATE users SET role = 'USER' WHERE role IS NULL;
+```
+
+Start the app with a new bootstrap email that does not already belong to a legacy account. The bootstrap process creates one `ADMIN`; if that email already exists, it deliberately leaves that row unchanged. Log in as the new admin and set passwords for retained legacy users through `PUT /api/admin/users/{id}/password`. This stores a BCrypt hash and changes a missing role to `USER`; existing roles are preserved. Legacy users without hashes cannot log in before this step.
+
+Before enforcing database `NOT NULL` constraints, confirm the backfill is complete:
+
+```sql
+SELECT COUNT(*) FROM users WHERE password_hash IS NULL OR role IS NULL;
+```
+
+Only when the result is zero, a database operator may alter both columns to `NOT NULL`. The application currently keeps the JPA mappings nullable to support the safe staged rollout; authentication rejects records missing either field. No records are removed during this process.
+
+### Postman
+
+1. Send `POST {{baseUrl}}/api/auth/login` with the JSON body above.
+2. Save `accessToken` from the response.
+3. For protected requests, set Authorization type to **Bearer Token** and paste the token (or use `Authorization: Bearer {{accessToken}}`).
+4. To test admin-only routes, log in with the bootstrap admin. A regular user token should receive `403`; a missing, expired, or invalid token should receive `401`.
+5. Login and `POST /mock/email` do not need a token. The mock provider controller is part of the later assignment phase.
+
 ## 1. Base URL
 
 ```text

@@ -3,11 +3,14 @@ package com.example.task_management.service;
 
 import com.example.task_management.dto.UserRequestDTO;
 import com.example.task_management.dto.UserResponseDTO;
+import com.example.task_management.dto.UserUpdateRequestDTO;
+import com.example.task_management.dto.PasswordChangeRequestDTO;
 import com.example.task_management.exception.DuplicateResourceException;
 import com.example.task_management.exception.ResourceConflictException;
 import com.example.task_management.exception.ResourceNotFoundException;
 import com.example.task_management.mapper.UserMapper;
 import com.example.task_management.model.User;
+import com.example.task_management.model.Role;
 import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 
@@ -17,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -35,6 +39,9 @@ class UserServiceTest {
     @Mock
     private TaskRepository taskRepository;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     // Uses the real mapper to test actual DTO conversion.
     @Spy
     private UserMapper userMapper = new UserMapper();
@@ -49,13 +56,18 @@ class UserServiceTest {
     }
 
     private UserRequestDTO createRequest() {
-        return new UserRequestDTO("Harshini", "harshini@gmail.com");
+        return new UserRequestDTO("Harshini", "harshini@gmail.com", "SecurePass123!");
+    }
+
+    private UserUpdateRequestDTO createUpdateRequest() {
+        return new UserUpdateRequestDTO("Harshini", "harshini@gmail.com");
     }
 
     // 1. Create user successfully
     @Test
     void shouldCreateUser_whenEmailIsUnique() {
 
+        when(passwordEncoder.encode("SecurePass123!")).thenReturn("hashed-password");
         when(userRepository.existsByEmailIgnoreCase("harshini@gmail.com"))
                 .thenReturn(false);
 
@@ -78,7 +90,7 @@ class UserServiceTest {
     void shouldNormalizeEmail_whenCreatingUser() {
 
         UserRequestDTO request =
-                new UserRequestDTO(" Harshini ", " HARSHINI@GMAIL.COM ");
+                new UserRequestDTO(" Harshini ", " HARSHINI@GMAIL.COM ", "SecurePass123!");
 
         when(userRepository.existsByEmailIgnoreCase("harshini@gmail.com"))
                 .thenReturn(false);
@@ -161,8 +173,8 @@ class UserServiceTest {
 
         User user = createUser();
 
-        UserRequestDTO request =
-                new UserRequestDTO("Pravalika", "pravalika@gmail.com");
+        UserUpdateRequestDTO request =
+                new UserUpdateRequestDTO("Pravalika", "pravalika@gmail.com");
 
         when(userRepository.findById(1))
                 .thenReturn(Optional.of(user));
@@ -193,7 +205,7 @@ class UserServiceTest {
         when(userRepository.save(user)).thenReturn(user);
 
         UserResponseDTO result =
-                userService.updateUser(1, createRequest());
+                userService.updateUser(1, createUpdateRequest());
 
         assertEquals("harshini@gmail.com", result.getEmail());
     }
@@ -208,8 +220,8 @@ class UserServiceTest {
                 new User("Other", "other@gmail.com");
         anotherUser.setId(2);
 
-        UserRequestDTO request =
-                new UserRequestDTO("Harshini", "other@gmail.com");
+        UserUpdateRequestDTO request =
+                new UserUpdateRequestDTO("Harshini", "other@gmail.com");
 
         when(userRepository.findById(1))
                 .thenReturn(Optional.of(user));
@@ -234,7 +246,7 @@ class UserServiceTest {
 
         assertThrows(
                 ResourceNotFoundException.class,
-                () -> userService.updateUser(1, createRequest())
+                () -> userService.updateUser(1, createUpdateRequest())
         );
     }
 
@@ -247,6 +259,36 @@ class UserServiceTest {
 
         when(taskRepository.existsByUserId(1))
                 .thenReturn(false);
+
+        userService.deleteUser(1);
+
+        verify(userRepository).deleteById(1);
+    }
+
+    @Test
+    void shouldPreventDeletingLastAdministrator() {
+        User administrator = createUser();
+        administrator.setRole(Role.ADMIN);
+        when(userRepository.findById(1)).thenReturn(Optional.of(administrator));
+        when(userRepository.findByRoleForUpdate(Role.ADMIN)).thenReturn(List.of(administrator));
+
+        assertThrows(ResourceConflictException.class, () -> userService.deleteUser(1));
+
+        verify(userRepository, never()).deleteById(1);
+        verifyNoInteractions(taskRepository);
+    }
+
+    @Test
+    void shouldAllowDeletingAdministratorWhenAnotherAdminRemains() {
+        User administrator = createUser();
+        administrator.setRole(Role.ADMIN);
+        User otherAdministrator = new User("Other Admin", "other-admin@example.test");
+        otherAdministrator.setId(2);
+        otherAdministrator.setRole(Role.ADMIN);
+        when(userRepository.findById(1)).thenReturn(Optional.of(administrator));
+        when(userRepository.findByRoleForUpdate(Role.ADMIN))
+                .thenReturn(List.of(administrator, otherAdministrator));
+        when(taskRepository.existsByUserId(1)).thenReturn(false);
 
         userService.deleteUser(1);
 
@@ -284,5 +326,42 @@ class UserServiceTest {
         );
 
         verify(userRepository, never()).deleteById(1);
+    }
+
+    @Test
+    void adminPasswordChangeSetsHashAndBackfillsMissingRoleToUser() {
+        User user = createUser();
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("NewSecurePass123!")).thenReturn("new-hash");
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.changeUserPassword(1, new PasswordChangeRequestDTO("NewSecurePass123!"));
+
+        assertEquals("new-hash", user.getPasswordHash());
+        assertEquals(Role.USER, user.getRole());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void adminPasswordChangePreservesExistingRole() {
+        User user = createUser();
+        user.setRole(Role.ADMIN);
+        when(userRepository.findById(1)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("NewSecurePass123!")).thenReturn("new-hash");
+        when(userRepository.save(user)).thenReturn(user);
+
+        userService.changeUserPassword(1, new PasswordChangeRequestDTO("NewSecurePass123!"));
+
+        assertEquals(Role.ADMIN, user.getRole());
+        assertEquals("new-hash", user.getPasswordHash());
+    }
+
+    @Test
+    void adminPasswordChangeRejectsUnknownUser() {
+        when(userRepository.findById(1)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> userService.changeUserPassword(1,
+                        new PasswordChangeRequestDTO("NewSecurePass123!")));
     }
 }

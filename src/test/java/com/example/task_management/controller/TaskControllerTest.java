@@ -5,6 +5,8 @@ import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.model.TaskStatus;
 import com.example.task_management.service.TaskService;
+import com.example.task_management.TestSecurityEnvironment;
+import com.example.task_management.security.JwtService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,9 +24,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @WebMvcTest(TaskController.class)
-class TaskControllerTest {
+class TaskControllerTest extends TestSecurityEnvironment {
 
     @Autowired
     private MockMvc mockMvc;
@@ -32,6 +35,9 @@ class TaskControllerTest {
     // Mock the service because this test focuses on the controller.
     @MockitoBean
     private TaskService taskService;
+
+    @MockitoBean
+    private JwtService jwtService;
 
     // Creates a sample response for testing.
     private TaskResponseDTO createResponse() {
@@ -64,7 +70,7 @@ class TaskControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").with(user("test").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
@@ -81,7 +87,7 @@ class TaskControllerTest {
         when(taskService.getAllTasks())
                 .thenReturn(List.of(createResponse()));
 
-        mockMvc.perform(get("/api/tasks"))
+        mockMvc.perform(get("/api/tasks").with(user("test").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].title").value("Learn Spring Boot"));
@@ -95,7 +101,7 @@ class TaskControllerTest {
         when(taskService.getTaskById(1))
                 .thenReturn(createResponse());
 
-        mockMvc.perform(get("/api/tasks/1"))
+        mockMvc.perform(get("/api/tasks/1").with(user("test").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Learn Spring Boot"));
@@ -119,7 +125,7 @@ class TaskControllerTest {
                 }
                 """;
 
-        mockMvc.perform(put("/api/tasks/1")
+        mockMvc.perform(put("/api/tasks/1").with(user("test").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isOk())
@@ -134,7 +140,7 @@ class TaskControllerTest {
     void shouldDeleteTask() throws Exception {
         doNothing().when(taskService).deleteTask(1);
 
-        mockMvc.perform(delete("/api/tasks/1"))
+        mockMvc.perform(delete("/api/tasks/1").with(user("test").roles("USER")))
                 .andExpect(status().isNoContent());
 
         verify(taskService).deleteTask(1);
@@ -146,7 +152,7 @@ class TaskControllerTest {
         when(taskService.getTasksByStatus(TaskStatus.TODO))
                 .thenReturn(List.of(createResponse()));
 
-        mockMvc.perform(get("/api/tasks/status/TODO"))
+        mockMvc.perform(get("/api/tasks/status/TODO").with(user("test").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].status").value("TODO"));
@@ -160,7 +166,7 @@ class TaskControllerTest {
         when(taskService.getTasksByUserId(1))
                 .thenReturn(List.of(createResponse()));
 
-        mockMvc.perform(get("/api/tasks/user/1"))
+        mockMvc.perform(get("/api/tasks/user/1").with(user("test").roles("USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].userId").value(1));
@@ -181,7 +187,7 @@ class TaskControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/tasks")
+        mockMvc.perform(post("/api/tasks").with(user("test").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());

@@ -23,6 +23,15 @@ public class User {
     @Column(nullable = false, length = 100, unique = true)
     private String email;
 
+    // Nullable during the documented legacy-account backfill period.
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
+
+    // Nullable until legacy accounts have been explicitly backfilled.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Role role;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

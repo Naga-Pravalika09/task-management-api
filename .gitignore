@@ -33,3 +33,21 @@ build/
 .vscode/
 
 .sonar/
+
+# Local environment and secret configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+application-local.properties
+application-secret.properties
+application-secrets.properties
+application-*-local.properties
+application-*-secret.properties
+application-*-secrets.properties
+*.secrets.properties
