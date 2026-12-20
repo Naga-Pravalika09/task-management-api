@@ -538,4 +538,79 @@ To test the relationship between users and tasks, follow this order:
 11. Delete the user.
 12. Try getting the deleted user. Expect `404 Not Found`.
 
-**Important:** The application currently uses in-memory storage. Restarting the application clears all users and tasks.
+**Persistence:** Users, tasks, idempotency records, mock email receipts and email jobs are stored in the configured database.
+
+---
+
+# 7. System Design APIs and Local Deployment
+
+All requests go through Nginx at `http://localhost:8080` when using Docker Compose. The Spring Boot container is not published to the host. For local development without Compose, use `http://localhost:8081`.
+
+## 7.1 Authentication
+
+`POST /api/auth/login` is public. Send `{"email":"user@example.test","password":"..."}`. A successful response contains `accessToken` and `tokenType` (`Bearer`). Send the token as `Authorization: Bearer <accessToken>` on protected requests. Tokens are HS256 signed and expire after 15 minutes. Do not put complete tokens in logs or shared collections.
+
+All other `/api/**` routes require authentication. `/api/admin/**` and user account creation, update and deletion require an ADMIN token. `POST /mock/email` is public for the assignment's fake provider.
+
+## 7.2 Idempotent Task Creation
+
+`POST /api/tasks` requires an `Idempotency-Key` header containing a UUID. The key is scoped to the authenticated caller and is valid for 24 hours.
+
+```http
+POST /api/tasks
+Authorization: Bearer <accessToken>
+Idempotency-Key: b68832fc-3ed7-4af7-b89e-a66c5f1a14ac
+Content-Type: application/json
+```
+
+The first request returns `201 Created` and the normal task response. A replay with the same body and key returns the same task response and ID, also with `201`. Reusing the key with a different body returns `422 Unprocessable Entity`. A missing or malformed UUID returns `400 Bad Request`. Task, idempotency response and email job are committed in one database transaction.
+
+## 7.3 ID Cursor Task Pagination
+
+`GET /api/tasks?limit=20&after=<taskId>&status=TODO` returns tasks in descending ID order. `limit` defaults to 20 and is capped at 100. `after` is the last task ID from the prior page; omit it on the first page. `status` is optional.
+
+```json
+{"items":[{"id":42,"title":"Example","description":"...","status":"TODO","userId":7,"userName":"User","dueDate":null,"createdAt":"2026-12-20T10:00:00","updatedAt":"2026-12-20T10:00:00"}],"nextCursor":42}
+```
+
+`nextCursor` is `null` when there are no more rows. Invalid/nonpositive limits or cursors return `400`. The endpoint uses an ID keyset (`id < after`) and has a composite `(status,id)` database index. Newly inserted tasks do not shift already traversed pages.
+
+## 7.4 Fake Email Provider
+
+`POST /mock/email` accepts `{"to":"user@example.test","subject":"Task assigned","body":"Task details"}` and requires its own `Idempotency-Key` header (the worker uses the email job ID). A successful first send returns `{"sent":true,"duplicate":false}`. Repeated successful keys return `{"sent":true,"duplicate":true}`. Failed simulated sends return a server error and do not consume the key. No real email is sent.
+
+Provider behavior is configurable with `MOCK_FAILURE_RATE` (default `0.3`) and `MOCK_DELAY_MS` (default `3000`). Successful keys are recorded in the database, so deduplication survives application restarts.
+
+## 7.5 Email Job Administration
+
+Task creation enqueues an email job in the same database transaction. A scheduler checks for due work every second and claims at most 10 jobs per batch. Calls to the fake provider happen outside the database transaction and use the job ID as the provider idempotency key. A job retries after 2, 4, 8 and 16 seconds following failures; after five failed attempts it enters `DEAD`.
+
+Admins can inspect dead jobs:
+
+```http
+GET /api/admin/jobs?status=DEAD
+Authorization: Bearer <adminAccessToken>
+```
+
+To requeue a DEAD job (resetting attempts to zero):
+
+```http
+POST /api/admin/jobs/{id}/retry
+Authorization: Bearer <adminAccessToken>
+```
+
+Only DEAD jobs can be manually retried. Other statuses return `409 Conflict`.
+
+## 7.6 Environment and Compose Setup
+
+Copy `.env.example` to `.env`, then replace every placeholder with local values. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` for the existing MySQL/TiDB database. Generate a new secret with `openssl rand -base64 32` and set it as `JWT_SECRET_BASE64`; do not reuse an example or commit `.env`. Set all three `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` values only for the first admin bootstrap. Subsequent starts do not reset the existing admin password.
+
+Start the application behind Nginx:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env with your database connection, a generated JWT secret, and bootstrap values.
+docker compose up --build -d
+```
+
+Open `http://localhost:8080`. Set `NGINX_PORT` to change the published proxy port. The backend listens on the internal Compose network at port 8081 and has no host-published port. For direct local Maven execution, supply the same required database and JWT environment variables before running `mvn spring-boot:run`.

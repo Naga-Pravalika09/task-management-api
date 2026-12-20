@@ -3,6 +3,8 @@ package com.example.task_management.controller;
 
 import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
+import com.example.task_management.dto.TaskPageResponseDTO;
+import com.example.task_management.service.TaskCreationService;
 import com.example.task_management.model.TaskStatus;
 import com.example.task_management.service.TaskService;
 import com.example.task_management.TestSecurityEnvironment;
@@ -37,6 +39,9 @@ class TaskControllerTest extends TestSecurityEnvironment {
     private TaskService taskService;
 
     @MockitoBean
+    private TaskCreationService taskCreationService;
+
+    @MockitoBean
     private JwtService jwtService;
 
     // Creates a sample response for testing.
@@ -57,7 +62,7 @@ class TaskControllerTest extends TestSecurityEnvironment {
     // Test 1: Create task.
     @Test
     void shouldCreateTask() throws Exception {
-        when(taskService.addTask(any(TaskRequestDTO.class)))
+        when(taskCreationService.create(eq(1), any(), any(TaskRequestDTO.class)))
                 .thenReturn(createResponse());
 
         String requestJson = """
@@ -70,7 +75,7 @@ class TaskControllerTest extends TestSecurityEnvironment {
                 }
                 """;
 
-        mockMvc.perform(post("/api/tasks").with(user("test").roles("USER"))
+        mockMvc.perform(post("/api/tasks").with(user("1").roles("USER")).requestAttr("authenticatedUserId", 1).header("Idempotency-Key", "27a18daf-cf0b-48c2-b18a-9a3886043a19")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
@@ -78,21 +83,39 @@ class TaskControllerTest extends TestSecurityEnvironment {
                 .andExpect(jsonPath("$.title").value("Learn Spring Boot"))
                 .andExpect(jsonPath("$.status").value("TODO"));
 
-        verify(taskService).addTask(any(TaskRequestDTO.class));
+        verify(taskCreationService).create(eq(1), any(), any(TaskRequestDTO.class));
     }
 
     // Test 2: Get all tasks.
     @Test
     void shouldGetAllTasks() throws Exception {
-        when(taskService.getAllTasks())
-                .thenReturn(List.of(createResponse()));
+        when(taskService.getTaskPage(null, null, 20))
+                .thenReturn(new TaskPageResponseDTO(List.of(createResponse()), null));
 
         mockMvc.perform(get("/api/tasks").with(user("test").roles("USER")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].title").value("Learn Spring Boot"));
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("Learn Spring Boot"))
+                .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()));
 
-        verify(taskService).getAllTasks();
+        verify(taskService).getTaskPage(null, null, 20);
+    }
+
+    @Test
+    void shouldUseRequestedCursorStatusAndPageSize() throws Exception {
+        when(taskService.getTaskPage(TaskStatus.TODO, 8, 100))
+                .thenReturn(new TaskPageResponseDTO(List.of(createResponse()), 1));
+        mockMvc.perform(get("/api/tasks?limit=101&after=8&status=TODO").with(user("test").roles("USER")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nextCursor").value(1));
+        verify(taskService).getTaskPage(TaskStatus.TODO, 8, 100);
+    }
+
+    @Test
+    void shouldRejectInvalidCursorAndLimit() throws Exception {
+        mockMvc.perform(get("/api/tasks?limit=0").with(user("test").roles("USER")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/tasks?after=-1").with(user("test").roles("USER")))
+                .andExpect(status().isBadRequest());
     }
 
     // Test 3: Get task by ID.
@@ -187,12 +210,12 @@ class TaskControllerTest extends TestSecurityEnvironment {
                 }
                 """;
 
-        mockMvc.perform(post("/api/tasks").with(user("test").roles("USER"))
+        mockMvc.perform(post("/api/tasks").with(user("1").roles("USER")).requestAttr("authenticatedUserId", 1).header("Idempotency-Key", "27a18daf-cf0b-48c2-b18c-9a3886043a19")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
 
         // Invalid input should not reach the service.
-        verify(taskService, never()).addTask(any(TaskRequestDTO.class));
+        verify(taskCreationService, never()).create(any(), any(), any());
     }
 }

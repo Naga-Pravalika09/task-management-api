@@ -13,6 +13,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.PageRequest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -187,5 +188,23 @@ class TaskRepositoryTest {
         taskRepository.delete(task);
 
         assertFalse(taskRepository.existsById(task.getId()));
+    }
+
+    @Test
+    void cursorQueriesOrderByDescendingIdAndApplyStatusAndAfterFilters() {
+        User user = createUser();
+        Task first = taskRepository.save(new Task("First", "d", TaskStatus.TODO, user, LocalDate.now()));
+        Task second = taskRepository.save(new Task("Second", "d", TaskStatus.DONE, user, LocalDate.now()));
+        Task third = taskRepository.save(new Task("Third", "d", TaskStatus.TODO, user, LocalDate.now()));
+        taskRepository.flush();
+
+        assertEquals(List.of(third.getId(), second.getId()), taskRepository.findAllByOrderByIdDesc(PageRequest.of(0, 2))
+                .stream().map(Task::getId).toList());
+        assertEquals(List.of(second.getId(), first.getId()), taskRepository.findByIdLessThanOrderByIdDesc(third.getId(), PageRequest.of(0, 2))
+                .stream().map(Task::getId).toList());
+        assertEquals(List.of(third.getId(), first.getId()), taskRepository.findByStatusOrderByIdDesc(TaskStatus.TODO, PageRequest.of(0, 2))
+                .stream().map(Task::getId).toList());
+        assertEquals(List.of(first.getId()), taskRepository.findByStatusAndIdLessThanOrderByIdDesc(TaskStatus.TODO, third.getId(), PageRequest.of(0, 2))
+                .stream().map(Task::getId).toList());
     }
 }

@@ -14,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import org.springframework.data.domain.PageRequest;
+import com.example.task_management.dto.TaskPageResponseDTO;
 
 @Service
 @Transactional
@@ -61,6 +63,18 @@ public class TaskService {
         return taskRepository.findAll().stream()
                 .map(taskMapper::toResponseDTO)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TaskPageResponseDTO getTaskPage(TaskStatus status, Integer after, int limit) {
+        var page = PageRequest.of(0, limit + 1);
+        List<Task> found;
+        if (status == null) found = after == null ? taskRepository.findAllByOrderByIdDesc(page) : taskRepository.findByIdLessThanOrderByIdDesc(after, page);
+        else found = after == null ? taskRepository.findByStatusOrderByIdDesc(status, page) : taskRepository.findByStatusAndIdLessThanOrderByIdDesc(status, after, page);
+        boolean more = found.size() > limit;
+        List<TaskResponseDTO> items = found.stream().limit(limit).map(taskMapper::toResponseDTO).toList();
+        Integer cursor = more ? items.getLast().getId() : null;
+        return new TaskPageResponseDTO(items, cursor);
     }
 
     @Transactional(readOnly = true)

@@ -69,6 +69,15 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void shouldHandleInvalidIdempotencyKey() {
+        var response = handler.handleInvalidIdempotencyKey(
+                new InvalidIdempotencyKeyException("Idempotency-Key is required"), request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals("Idempotency-Key is required", response.getBody().get("message"));
+    }
+
+    @Test
     void shouldHandleValidationException() throws Exception {
         BeanPropertyBindingResult bindingResult =
                 new BeanPropertyBindingResult(new Object(), "request");

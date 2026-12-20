@@ -5,6 +5,7 @@ import com.example.task_management.model.Task;
 import com.example.task_management.model.TaskStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -26,4 +27,16 @@ public interface TaskRepository extends JpaRepository<Task, Integer> {
 
     // Checks whether a user has any assigned tasks.
     boolean existsByUserId(Integer userId);
+
+    @EntityGraph(attributePaths = "user")
+    List<Task> findAllByOrderByIdDesc(Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    List<Task> findByIdLessThanOrderByIdDesc(Integer id, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    List<Task> findByStatusOrderByIdDesc(TaskStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = "user")
+    List<Task> findByStatusAndIdLessThanOrderByIdDesc(TaskStatus status, Integer id, Pageable pageable);
 }

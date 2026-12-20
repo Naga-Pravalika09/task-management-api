@@ -3,6 +3,9 @@ package com.example.task_management;
 import com.example.task_management.model.Role;
 import com.example.task_management.model.User;
 import com.example.task_management.repository.UserRepository;
+import com.example.task_management.repository.MockEmailReceiptRepository;
+import com.example.task_management.repository.TaskRepository;
+import com.example.task_management.repository.EmailJobRepository;
 import com.example.task_management.security.BootstrapAdminRunner;
 import com.example.task_management.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,8 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -42,6 +47,9 @@ class AuthSecurityIntegrationTest extends TestSecurityEnvironment {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;
     @Autowired private UserRepository userRepository;
+    @Autowired private MockEmailReceiptRepository mockEmailReceiptRepository;
+    @Autowired private TaskRepository taskRepository;
+    @Autowired private EmailJobRepository emailJobRepository;
     @Autowired private BootstrapAdminRunner bootstrapAdminRunner;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private ObjectMapper objectMapper;
@@ -96,7 +104,7 @@ class AuthSecurityIntegrationTest extends TestSecurityEnvironment {
     @Test
     void userRoleCannotAccessAdminRoute() throws Exception {
         String token = jwtService.issueToken(2, Role.USER, Instant.now());
-        mockMvc.perform(get("/api/admin/jobs").header("Authorization", "Bearer " + token))
+        mockMvc.perform(get("/api/admin/jobs?status=DEAD").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/users").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
@@ -106,6 +114,45 @@ class AuthSecurityIntegrationTest extends TestSecurityEnvironment {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"password\":\"NoAccessPass123!\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanInspectDeadEmailJobs() throws Exception {
+        String token = login(ADMIN_EMAIL, ADMIN_PASSWORD);
+        mockMvc.perform(get("/api/admin/jobs?status=DEAD").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void concurrentSameKeyCreatesExactlyOneTaskAndEmailJob() throws Exception {
+        var user = new User("Concurrent User", "concurrent-" + UUID.randomUUID() + "@example.test");
+        user.setRole(Role.USER);
+        user.setPasswordHash(passwordEncoder.encode("ConcurrencyPass123!"));
+        user = userRepository.saveAndFlush(user);
+        String token = jwtService.issueToken(user.getId(), Role.USER, Instant.now());
+        String key = UUID.randomUUID().toString();
+        String body = objectMapper.writeValueAsString(Map.of("title", "Concurrent", "description", "same request",
+                "status", "TODO", "userId", user.getId(), "dueDate", "2099-12-31"));
+        long beforeTasks = taskRepository.count();
+        long beforeJobs = emailJobRepository.count();
+        var gate = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var one = executor.submit(() -> { gate.await(); return mockMvc.perform(post("/api/tasks")
+                    .header("Authorization", "Bearer " + token).header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse(); });
+            var two = executor.submit(() -> { gate.await(); return mockMvc.perform(post("/api/tasks")
+                    .header("Authorization", "Bearer " + token).header("Idempotency-Key", key)
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn().getResponse(); });
+            gate.countDown();
+            var first = one.get(); var second = two.get();
+            assertEquals(201, first.getStatus());
+            assertEquals(201, second.getStatus());
+            int firstId = ((Number) JsonPath.read(first.getContentAsString(), "$.id")).intValue();
+            int secondId = ((Number) JsonPath.read(second.getContentAsString(), "$.id")).intValue();
+            assertEquals(firstId, secondId);
+        }
+        assertEquals(beforeTasks + 1, taskRepository.count());
+        assertEquals(beforeJobs + 1, emailJobRepository.count());
     }
 
     @Test
@@ -255,6 +302,25 @@ class AuthSecurityIntegrationTest extends TestSecurityEnvironment {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(post("/mock/email"))
                 .andExpect(result -> assertNotEquals(401, result.getResponse().getStatus()));
+    }
+
+    @Test
+    void mockEmailRouteIsPublicAndDeduplicatesSuccessfulKeys() throws Exception {
+        String key = "job-" + UUID.randomUUID();
+        String email = "{\"to\":\"assignee@example.test\",\"subject\":\"Task assigned\","
+                + "\"body\":\"A task was assigned\"}";
+        mockMvc.perform(post("/mock/email").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(email))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(true))
+                .andExpect(jsonPath("$.duplicate").value(false));
+        mockMvc.perform(post("/mock/email").header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(email))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.duplicate").value(true));
+        assertEquals(1, mockEmailReceiptRepository.count());
+        mockMvc.perform(post("/mock/email").contentType(MediaType.APPLICATION_JSON).content(email))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -32,6 +32,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             try {
                 Claims claims = jwtService.parseToken(header.substring(7));
+                request.setAttribute("authenticatedUserId", Integer.valueOf(claims.getSubject()));
                 String role = claims.get("role", String.class);
                 Role.valueOf(role);
                 var authentication = new UsernamePasswordAuthenticationToken(

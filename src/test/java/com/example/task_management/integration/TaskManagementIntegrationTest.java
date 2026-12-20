@@ -17,6 +17,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.example.task_management.TestSecurityEnvironment;
 import com.example.task_management.repository.UserRepository;
+import com.example.task_management.repository.TaskRepository;
+import com.example.task_management.repository.EmailJobRepository;
 import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
@@ -34,6 +36,9 @@ class TaskManagementIntegrationTest extends TestSecurityEnvironment {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired private TaskRepository taskRepository;
+    @Autowired private EmailJobRepository emailJobRepository;
 
 
     @Test
@@ -86,8 +91,11 @@ class TaskManagementIntegrationTest extends TestSecurityEnvironment {
                 }
                 """.formatted(userId);
 
+        String bearer = userToken("integration@gmail.com", "IntegrationPass123!");
+        String idempotencyKey = "b68832fc-3ed7-4af7-b89e-a66c5f1a14ac";
         String taskResponse = mockMvc.perform(post("/api/tasks")
-                        .header("Authorization", "Bearer " + userToken("integration@gmail.com", "IntegrationPass123!"))
+                        .header("Authorization", "Bearer " + bearer)
+                        .header("Idempotency-Key", idempotencyKey)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(taskJson))
                 .andExpect(status().isCreated())
@@ -99,6 +107,18 @@ class TaskManagementIntegrationTest extends TestSecurityEnvironment {
                 .getContentAsString();
 
         Integer taskId = JsonPath.read(taskResponse, "$.id");
+
+        long tasksBeforeReplay = taskRepository.count();
+        long jobsBeforeReplay = emailJobRepository.count();
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + bearer)
+                        .header("Idempotency-Key", idempotencyKey).contentType(MediaType.APPLICATION_JSON).content(taskJson))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(taskId));
+        org.junit.jupiter.api.Assertions.assertEquals(tasksBeforeReplay, taskRepository.count());
+        org.junit.jupiter.api.Assertions.assertEquals(jobsBeforeReplay, emailJobRepository.count());
+        mockMvc.perform(post("/api/tasks").header("Authorization", "Bearer " + bearer)
+                        .header("Idempotency-Key", idempotencyKey).contentType(MediaType.APPLICATION_JSON)
+                        .content(taskJson.replace("Integration Testing", "Different payload")))
+                .andExpect(status().isUnprocessableEntity());
 
 
         // STEP 3: Retrieve task by ID
