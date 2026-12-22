@@ -66,15 +66,14 @@ class TaskControllerTest extends TestSecurityEnvironment {
                 .thenReturn(createResponse());
 
         String requestJson = """
-                {
-                    "title": "Learn Spring Boot",
-                    "description": "Complete testing",
-                    "status": "TODO",
-                    "userId": 1,
-                    "dueDate": "2026-12-20"
-                }
-                """;
-
+        {
+            "title": "Learn Spring Boot",
+            "description": "Complete testing",
+            "status": "TODO",
+            "userId": 1,
+            "dueDate": "%s"
+        }
+        """.formatted(LocalDate.now().plusDays(2));
         mockMvc.perform(post("/api/tasks").with(user("1").roles("USER")).requestAttr("authenticatedUserId", 1).header("Idempotency-Key", "27a18daf-cf0b-48c2-b18a-9a3886043a19")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
@@ -139,15 +138,14 @@ class TaskControllerTest extends TestSecurityEnvironment {
                 .thenReturn(createResponse());
 
         String requestJson = """
-                {
-                    "title": "Learn Spring Boot",
-                    "description": "Complete testing",
-                    "status": "TODO",
-                    "userId": 1,
-                    "dueDate": "2026-12-20"
-                }
-                """;
-
+        {
+            "title": "Learn Spring Boot",
+            "description": "Complete testing",
+            "status": "TODO",
+            "userId": 1,
+            "dueDate": "%s"
+        }
+        """.formatted(LocalDate.now().plusDays(2));
         mockMvc.perform(put("/api/tasks/1").with(user("test").roles("USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
@@ -201,21 +199,25 @@ class TaskControllerTest extends TestSecurityEnvironment {
     @Test
     void shouldReturnBadRequest_whenTitleIsBlank() throws Exception {
         String requestJson = """
-                {
-                    "title": "",
-                    "description": "Complete testing",
-                    "status": "TODO",
-                    "userId": 1,
-                    "dueDate": "2026-12-20"
-                }
-                """;
+            {
+                "title": "",
+                "description": "Complete testing",
+                "status": "TODO",
+                "userId": 1,
+                "dueDate": "%s"
+            }
+            """.formatted(LocalDate.now().plusDays(2));
 
-        mockMvc.perform(post("/api/tasks").with(user("1").roles("USER")).requestAttr("authenticatedUserId", 1).header("Idempotency-Key", "27a18daf-cf0b-48c2-b18c-9a3886043a19")
+        mockMvc.perform(post("/api/tasks")
+                        .with(user("1").roles("USER"))
+                        .requestAttr("authenticatedUserId", 1)
+                        .header("Idempotency-Key",
+                                "27a18daf-cf0b-48c2-b18c-9a3886043a19")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
 
-        // Invalid input should not reach the service.
-        verify(taskCreationService, never()).create(any(), any(), any());
+        verify(taskCreationService, never())
+                .create(any(), any(), any());
     }
 }
