@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(
         name = "tasks",
-        indexes = @Index(name = "idx_tasks_status", columnList = "status")
+        indexes = {@Index(name = "idx_tasks_status", columnList = "status"),
+                @Index(name = "idx_tasks_status_id", columnList = "status,id")}
 )
 @Getter
 @Setter

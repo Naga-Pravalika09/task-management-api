@@ -13,6 +13,7 @@ class UserRequestDTOTest {
 
         assertNull(dto.getName());
         assertNull(dto.getEmail());
+        assertNull(dto.getPassword());
     }
 
     @Test
@@ -30,8 +31,10 @@ class UserRequestDTOTest {
 
         dto.setName("Harshini");
         dto.setEmail("harshini@gmail.com");
+        dto.setPassword("SecurePass123!");
 
         assertEquals("Harshini", dto.getName());
         assertEquals("harshini@gmail.com", dto.getEmail());
+        assertEquals("SecurePass123!", dto.getPassword());
     }
 }

@@ -3,7 +3,10 @@ package com.example.task_management.controller;
 
 import com.example.task_management.dto.UserRequestDTO;
 import com.example.task_management.dto.UserResponseDTO;
+import com.example.task_management.dto.UserUpdateRequestDTO;
 import com.example.task_management.service.UserService;
+import com.example.task_management.TestSecurityEnvironment;
+import com.example.task_management.security.JwtService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,9 +23,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 @WebMvcTest(UserController.class)
-class UserControllerTest {
+class UserControllerTest extends TestSecurityEnvironment {
 
     @Autowired
     private MockMvc mockMvc;
@@ -30,6 +34,9 @@ class UserControllerTest {
     // Mocks the service because this test focuses on the controller.
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private JwtService jwtService;
 
     // Creates sample response data for controller tests.
     private UserResponseDTO createResponse() {
@@ -52,11 +59,12 @@ class UserControllerTest {
         String requestJson = """
                 {
                     "name": "Harshini",
-                    "email": "harshini@gmail.com"
+                    "email": "harshini@gmail.com",
+                    "password": "SecurePass123!"
                 }
                 """;
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isCreated())
@@ -74,7 +82,7 @@ class UserControllerTest {
         when(userService.getAllUsers())
                 .thenReturn(List.of(createResponse()));
 
-        mockMvc.perform(get("/api/users"))
+        mockMvc.perform(get("/api/users").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].name").value("Harshini"));
@@ -89,7 +97,7 @@ class UserControllerTest {
         when(userService.getUserById(1))
                 .thenReturn(createResponse());
 
-        mockMvc.perform(get("/api/users/1"))
+        mockMvc.perform(get("/api/users/1").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Harshini"));
@@ -102,7 +110,7 @@ class UserControllerTest {
     void shouldUpdateUser() throws Exception {
 
         when(userService.updateUser(
-                eq(1), any(UserRequestDTO.class)))
+                eq(1), any(UserUpdateRequestDTO.class)))
                 .thenReturn(createResponse());
 
         String requestJson = """
@@ -112,7 +120,7 @@ class UserControllerTest {
                 }
                 """;
 
-        mockMvc.perform(put("/api/users/1")
+        mockMvc.perform(put("/api/users/1").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isOk())
@@ -120,7 +128,7 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.name").value("Harshini"));
 
         verify(userService).updateUser(
-                eq(1), any(UserRequestDTO.class));
+                eq(1), any(UserUpdateRequestDTO.class));
     }
 
     // TEST 5: Delete user
@@ -129,7 +137,7 @@ class UserControllerTest {
 
         doNothing().when(userService).deleteUser(1);
 
-        mockMvc.perform(delete("/api/users/1"))
+        mockMvc.perform(delete("/api/users/1").with(user("admin").roles("ADMIN")))
                 .andExpect(status().isNoContent());
 
         verify(userService).deleteUser(1);
@@ -142,11 +150,12 @@ class UserControllerTest {
         String requestJson = """
                 {
                     "name": "",
-                    "email": "harshini@gmail.com"
+                    "email": "harshini@gmail.com",
+                    "password": "SecurePass123!"
                 }
                 """;
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());
@@ -162,11 +171,12 @@ class UserControllerTest {
         String requestJson = """
                 {
                     "name": "Harshini",
-                    "email": "invalid-email"
+                    "email": "invalid-email",
+                    "password": "SecurePass123!"
                 }
                 """;
 
-        mockMvc.perform(post("/api/users")
+        mockMvc.perform(post("/api/users").with(user("admin").roles("ADMIN"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson))
                 .andExpect(status().isBadRequest());

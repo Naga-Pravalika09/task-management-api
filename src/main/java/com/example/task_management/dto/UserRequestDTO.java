@@ -18,12 +18,22 @@ public class UserRequestDTO {
     @Size(max = 100, message = "Email must be at most 100 characters")
     private String email;
 
+    @NotBlank(message = "Password is required")
+    @Size(min = 12, max = 72, message = "Password must contain between 12 and 72 characters")
+    private String password;
+
     public UserRequestDTO() {
     }
 
     public UserRequestDTO(String name, String email) {
         this.name = name;
         this.email = email;
+    }
+
+    public UserRequestDTO(String name, String email, String password) {
+        this.name = name;
+        this.email = email;
+        this.password = password;
     }
 
     public String getName() {
@@ -40,5 +50,13 @@ public class UserRequestDTO {
 
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
     }
 }

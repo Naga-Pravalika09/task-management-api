@@ -1,6 +1,6 @@
 
 package com.example.task_management.service;
-
+import org.springframework.security.access.AccessDeniedException;
 import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.exception.ResourceConflictException;
@@ -30,6 +30,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.eq;
+import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
@@ -85,6 +87,42 @@ class TaskServiceTest {
                 1,
                 LocalDate.of(2027, 1, 1)
         );
+    }
+
+    @Test
+    void cursorPageFetchesOneExtraAndUsesLastReturnedIdWhenMoreExist() {
+        Task first = task(TaskStatus.TODO); first.setId(10);
+        Task second = task(TaskStatus.TODO); second.setId(9);
+        when(taskRepository.findByIdLessThanOrderByIdDesc(eq(12), any(Pageable.class)))
+                .thenReturn(List.of(first, second));
+        var page = taskService.getTaskPage(null, 12, 1);
+        assertEquals(List.of(10), page.items().stream().map(TaskResponseDTO::getId).toList());
+        assertEquals(10, page.nextCursor());
+    }
+
+    @Test
+    void cursorPageStatusFilterAndTerminalPageReturnNullCursor() {
+        Task item = task(TaskStatus.DONE);
+        when(taskRepository.findByStatusOrderByIdDesc(eq(TaskStatus.DONE), any(Pageable.class)))
+                .thenReturn(List.of(item));
+        var page = taskService.getTaskPage(TaskStatus.DONE, null, 2);
+        assertEquals(1, page.items().size());
+        assertNull(page.nextCursor());
+    }
+
+    @Test
+    void cursorPageWithoutStatusOrCursorUsesNewestFirstQuery() {
+        when(taskRepository.findAllByOrderByIdDesc(any(Pageable.class))).thenReturn(List.of());
+        var page = taskService.getTaskPage(null, null, 20);
+        assertTrue(page.items().isEmpty());
+        assertNull(page.nextCursor());
+    }
+
+    @Test
+    void cursorPageCombinesStatusAndCursor() {
+        when(taskRepository.findByStatusAndIdLessThanOrderByIdDesc(eq(TaskStatus.TODO), eq(6), any(Pageable.class)))
+                .thenReturn(List.of(task(TaskStatus.TODO)));
+        assertNull(taskService.getTaskPage(TaskStatus.TODO, 6, 20).nextCursor());
     }
 
     // Test 1: Create task successfully.
@@ -303,14 +341,17 @@ class TaskServiceTest {
     }
 
     // Test 14: Delete an existing task.
+
+    // Test 14: USER can delete their own task.
     @Test
     void shouldDeleteTask_whenTaskExists() {
+
         Task t = task(TaskStatus.TODO);
 
         when(taskRepository.findById(10))
                 .thenReturn(Optional.of(t));
 
-        taskService.deleteTask(10);
+        taskService.deleteTask(10, 1, false);
 
         verify(taskRepository).delete(t);
     }
@@ -318,14 +359,68 @@ class TaskServiceTest {
     // Test 15: Handle deleting an unknown task.
     @Test
     void shouldThrowNotFound_whenDeletingUnknownTask() {
+
         when(taskRepository.findById(10))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
-                () -> taskService.deleteTask(10)
+                () -> taskService.deleteTask(10, 1, false)
         );
+
+        verify(taskRepository, never())
+                .delete(any(Task.class));
     }
+
+    // Test 16: USER cannot delete another user's task.
+    @Test
+    void shouldRejectDeletingOtherUsersTask() {
+
+        Task t = task(TaskStatus.TODO);
+
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+
+        AccessDeniedException exception = assertThrows(
+                AccessDeniedException.class,
+                () -> taskService.deleteTask(10, 2, false)
+        );
+
+        assertEquals(
+                "You cannot delete another user's task.",
+                exception.getMessage()
+        );
+
+        verify(taskRepository, never())
+                .delete(any(Task.class));
+    }
+
+    // Test 17: ADMIN can delete another user's task.
+    @Test
+    void shouldAllowAdminToDeleteAnyTask() {
+
+        Task t = task(TaskStatus.TODO);
+
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+
+        taskService.deleteTask(10, 2, true);
+
+        verify(taskRepository).delete(t);
+    }
+
+    // Test 18: Reject deletion when user ID is missing.
+    @Test
+    void shouldRejectDeleteWhenAuthenticatedUserIdIsMissing() {
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> taskService.deleteTask(10, null, false)
+        );
+
+        verifyNoInteractions(taskRepository);
+    }
+
 
     // Test 16: Search tasks by status.
     @Test

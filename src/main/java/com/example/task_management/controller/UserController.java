@@ -3,6 +3,7 @@ package com.example.task_management.controller;
 
 import com.example.task_management.dto.UserRequestDTO;
 import com.example.task_management.dto.UserResponseDTO;
+import com.example.task_management.dto.UserUpdateRequestDTO;
 import com.example.task_management.service.UserService;
 
 import jakarta.validation.Valid;
@@ -47,7 +48,7 @@ public class UserController {
     @PutMapping("/{id}")
     public UserResponseDTO updateUser(
             @PathVariable Integer id,
-            @Valid @RequestBody UserRequestDTO request) {
+            @Valid @RequestBody UserUpdateRequestDTO request) {
 
         return userService.updateUser(id, request);
     }
@@ -58,4 +59,5 @@ public class UserController {
     public void deleteUser(@PathVariable Integer id) {
         userService.deleteUser(id);
     }
+
 }

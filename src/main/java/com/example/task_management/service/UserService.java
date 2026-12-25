@@ -8,9 +8,13 @@ import com.example.task_management.exception.ResourceConflictException;
 import com.example.task_management.exception.ResourceNotFoundException;
 import com.example.task_management.mapper.UserMapper;
 import com.example.task_management.model.User;
+import com.example.task_management.model.Role;
+import com.example.task_management.dto.UserUpdateRequestDTO;
+import com.example.task_management.dto.PasswordChangeRequestDTO;
 import com.example.task_management.repository.TaskRepository;
 import com.example.task_management.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -23,15 +27,18 @@ public class UserService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     // Constructor injection provides the required dependencies.
     public UserService(UserRepository userRepository,
                        TaskRepository taskRepository,
-                       UserMapper userMapper) {
+                       UserMapper userMapper,
+                       PasswordEncoder passwordEncoder) {
 
         this.userRepository = userRepository;
         this.taskRepository = taskRepository;
         this.userMapper = userMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // Creates a user after checking for duplicate email addresses.
@@ -44,6 +51,8 @@ public class UserService {
         }
 
         User user = new User(request.getName().trim(), email);
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setRole(Role.USER);
 
         return userMapper.toResponseDTO(userRepository.save(user));
     }
@@ -63,11 +72,11 @@ public class UserService {
     }
 
     // Updates user details while preventing duplicate email addresses.
-    public UserResponseDTO updateUser(Integer id, UserRequestDTO request) {
+    public UserResponseDTO updateUser(Integer id, UserUpdateRequestDTO request) {
 
         User user = getUserOrThrow(id);
 
-        String email = normalizeEmail(request.getEmail());
+        String email = normalizeEmail(request.email());
 
         userRepository.findByEmailIgnoreCase(email)
                 .filter(existing -> !existing.getId().equals(id))
@@ -75,16 +84,30 @@ public class UserService {
                     throw new DuplicateResourceException("Email already exists");
                 });
 
-        user.setName(request.getName().trim());
+        user.setName(request.name().trim());
         user.setEmail(email);
 
         return userMapper.toResponseDTO(userRepository.save(user));
     }
 
+    public void changeUserPassword(Integer id, PasswordChangeRequestDTO request) {
+        User user = getUserOrThrow(id);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        if (user.getRole() == null) {
+            user.setRole(Role.USER);
+        }
+        userRepository.save(user);
+    }
+
     // Prevents deleting users who still have assigned tasks.
     public void deleteUser(Integer id) {
 
-        getUserOrThrow(id);
+        User user = getUserOrThrow(id);
+
+        if (user.getRole() == Role.ADMIN
+                && userRepository.findByRoleForUpdate(Role.ADMIN).size() <= 1) {
+            throw new ResourceConflictException("Cannot delete the last administrator");
+        }
 
         if (taskRepository.existsByUserId(id)) {
             throw new ResourceConflictException(
