@@ -1,6 +1,6 @@
 
 package com.example.task_management.service;
-
+import org.springframework.security.access.AccessDeniedException;
 import com.example.task_management.dto.TaskRequestDTO;
 import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.exception.ResourceConflictException;
@@ -341,14 +341,17 @@ class TaskServiceTest {
     }
 
     // Test 14: Delete an existing task.
+
+    // Test 14: USER can delete their own task.
     @Test
     void shouldDeleteTask_whenTaskExists() {
+
         Task t = task(TaskStatus.TODO);
 
         when(taskRepository.findById(10))
                 .thenReturn(Optional.of(t));
 
-        taskService.deleteTask(10);
+        taskService.deleteTask(10, 1, false);
 
         verify(taskRepository).delete(t);
     }
@@ -356,14 +359,68 @@ class TaskServiceTest {
     // Test 15: Handle deleting an unknown task.
     @Test
     void shouldThrowNotFound_whenDeletingUnknownTask() {
+
         when(taskRepository.findById(10))
                 .thenReturn(Optional.empty());
 
         assertThrows(
                 ResourceNotFoundException.class,
-                () -> taskService.deleteTask(10)
+                () -> taskService.deleteTask(10, 1, false)
         );
+
+        verify(taskRepository, never())
+                .delete(any(Task.class));
     }
+
+    // Test 16: USER cannot delete another user's task.
+    @Test
+    void shouldRejectDeletingOtherUsersTask() {
+
+        Task t = task(TaskStatus.TODO);
+
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+
+        AccessDeniedException exception = assertThrows(
+                AccessDeniedException.class,
+                () -> taskService.deleteTask(10, 2, false)
+        );
+
+        assertEquals(
+                "You cannot delete another user's task.",
+                exception.getMessage()
+        );
+
+        verify(taskRepository, never())
+                .delete(any(Task.class));
+    }
+
+    // Test 17: ADMIN can delete another user's task.
+    @Test
+    void shouldAllowAdminToDeleteAnyTask() {
+
+        Task t = task(TaskStatus.TODO);
+
+        when(taskRepository.findById(10))
+                .thenReturn(Optional.of(t));
+
+        taskService.deleteTask(10, 2, true);
+
+        verify(taskRepository).delete(t);
+    }
+
+    // Test 18: Reject deletion when user ID is missing.
+    @Test
+    void shouldRejectDeleteWhenAuthenticatedUserIdIsMissing() {
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> taskService.deleteTask(10, null, false)
+        );
+
+        verifyNoInteractions(taskRepository);
+    }
+
 
     // Test 16: Search tasks by status.
     @Test

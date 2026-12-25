@@ -1,7 +1,10 @@
 
 package com.example.task_management.controller;
-
+import org.springframework.context.annotation.Import;
+import com.example.task_management.security.SecurityConfig;
+import org.springframework.security.access.AccessDeniedException;
 import com.example.task_management.dto.TaskRequestDTO;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import com.example.task_management.dto.TaskResponseDTO;
 import com.example.task_management.dto.TaskPageResponseDTO;
 import com.example.task_management.service.TaskCreationService;
@@ -14,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -27,8 +32,16 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import com.example.task_management.security.RestAuthenticationEntryPoint;
+import com.example.task_management.security.RestAccessDeniedHandler;
 
 @WebMvcTest(TaskController.class)
+@EnableWebSecurity
+@Import({
+        SecurityConfig.class,
+        RestAuthenticationEntryPoint.class,
+        RestAccessDeniedHandler.class
+})
 class TaskControllerTest extends TestSecurityEnvironment {
 
     @Autowired
@@ -157,14 +170,54 @@ class TaskControllerTest extends TestSecurityEnvironment {
     }
 
     // Test 5: Delete task.
+    // ADMIN can delete any task.
     @Test
     void shouldDeleteTask() throws Exception {
-        doNothing().when(taskService).deleteTask(1);
 
-        mockMvc.perform(delete("/api/tasks/1").with(user("test").roles("USER")))
+        mockMvc.perform(delete("/api/tasks/1")
+                        .with(user("1").roles("ADMIN"))
+                        .requestAttr("authenticatedUserId", 1))
                 .andExpect(status().isNoContent());
 
-        verify(taskService).deleteTask(1);
+        verify(taskService).deleteTask(1, 1, true);
+    }
+
+    // USER can delete their own task.
+    @Test
+    void shouldAllowUserToDeleteOwnTask() throws Exception {
+
+        mockMvc.perform(delete("/api/tasks/1")
+                        .with(user("1").roles("USER"))
+                        .requestAttr("authenticatedUserId", 1))
+                .andExpect(status().isNoContent());
+
+        verify(taskService).deleteTask(1, 1, false);
+    }
+
+    // USER cannot delete another user's task.
+    @Test
+    void shouldRejectDeletingOtherUsersTask() throws Exception {
+
+        doThrow(new AccessDeniedException(
+                "You cannot delete another user's task."))
+                .when(taskService).deleteTask(10, 2, false);
+
+        mockMvc.perform(delete("/api/tasks/10")
+                        .with(user("2").roles("USER"))
+                        .requestAttr("authenticatedUserId", 2))
+                .andExpect(status().isForbidden());
+
+        verify(taskService).deleteTask(10, 2, false);
+    }
+
+    // Unauthenticated users cannot delete tasks.
+    @Test
+    void shouldRejectDeleteWithoutAuthentication() throws Exception {
+
+        mockMvc.perform(delete("/api/tasks/10"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(taskService);
     }
 
     // Test 6: Search tasks by status.

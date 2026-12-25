@@ -291,6 +291,18 @@ class AuthSecurityIntegrationTest extends TestSecurityEnvironment {
     }
 
     @Test
+    void wrongIssuerTokenReturnsUnauthorized() throws Exception {
+        String token = new JwtService(
+                SECRET_BASE64,
+                "wrong-issuer"
+        ).issueToken(1, Role.ADMIN, Instant.now());
+
+        mockMvc.perform(get("/api/users")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void servletCredentialLookupIsNotUsedForBearerAuthentication() {
         org.junit.jupiter.api.Assertions.assertThrows(UsernameNotFoundException.class,
                 () -> userDetailsService.loadUserByUsername("unconfigured"));
